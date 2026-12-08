@@ -1,9 +1,25 @@
 package com.banking.model;
 
-import java.util.Date;
+import java.math.BigDecimal;
 
-public class CurrentAccount extends Account {
-    public CurrentAccount(long accountNumber, long customerId, double balance, Date createdAt) {
-        super(accountNumber, customerId, balance, createdAt);
+import java.time.Instant;
+
+public record CurrentAccount(long accountId, long accountNumber, long customerId, BigDecimal balance, Instant createdAt)
+        implements Account {
+
+    @Override
+    public CurrentAccount withBalance(BigDecimal newBalance) {
+        return new CurrentAccount(accountId, accountNumber, customerId, newBalance, createdAt);
+    }
+
+    /** Equal if same account id (DB primary key); the type is implied by the record class. */
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof CurrentAccount other && accountId == other.accountId;
+    }
+
+    @Override
+    public int hashCode() {
+        return Long.hashCode(accountId);
     }
 }

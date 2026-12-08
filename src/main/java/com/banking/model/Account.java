@@ -1,91 +1,61 @@
 package com.banking.model;
 
-import java.util.Date;
+import java.math.BigDecimal;
+
+import java.time.Instant;
 
 import com.banking.exception.InsufficientBalanceException;
 
 /**
- * My intended flow will be 
- *      1. Some UI or code flow will trigger account creation 
- *      2. I'll create in the database first, to handle automatic ID incrementing and createdAt date
- *      3. I'll create the java object after database success
- *      4. I'll check that java side account creation succeeds and delete the DB row if not.
- * Account
+ * Immutable view of a bank account. Operations that change the balance return a
+ * new Account; the caller is responsible for persisting it.
+ *
+ * Intended flow:
+ *      1. Some UI or code flow will trigger account creation
+ *      2. Create in the database first (auto-increment ID, random account number, createdAt)
+ *      3. Create the java object after database success
+ *      4. If java-side creation fails, delete the DB row
  */
+public sealed interface Account permits CurrentAccount, SavingsAccount {
 
-public abstract class Account {
-    private long accountNumber;            // I'll generate uniquely via mysql
-    private long customerId;
-    private double balance;     // Will we use double since it's imprecise?? or a long 
-    private Date createdAt;     // Will set to DB value
-
-    public Account(long accountNumber, long customerId, double balance, Date createdAt) {
-        this.accountNumber = accountNumber;
-        this.customerId = customerId;
-        this.balance = balance;
-        this.createdAt = createdAt;
+    /** Mirrors the account.account_type ENUM column. */
+    enum AccountType {
+        SAVINGS,
+        CURRENT
     }
 
-    public void withdraw(double amount) throws InsufficientBalanceException {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Withdrawal amount must be positive.");
-        }
-        if (amount > balance) {
-            throw new InsufficientBalanceException("Insufficient funds for withdrawal.");
-        }
-        balance -= amount;
+    long accountId();           // DB primary key (auto-increment)
+    long accountNumber();       // app-generated random number, unique
+    long customerId();
+    BigDecimal balance();
+    Instant createdAt();        // DB value
+
+    /** Builds the concrete Account subtype matching the given type (e.g. from a DB row). */
+    static Account of(AccountType type, long accountId, long accountNumber, long customerId,
+                      BigDecimal balance, Instant createdAt) {
+        return switch (type) {
+            case SAVINGS -> new SavingsAccount(accountId, accountNumber, customerId, balance, createdAt);
+            case CURRENT -> new CurrentAccount(accountId, accountNumber, customerId, balance, createdAt);
+        };
     }
 
-    public void deposit(double amount) throws IllegalArgumentException {
-        if (amount <= 0) {
+    /** Returns a copy of this account, same concrete type, with the given balance. */
+    Account withBalance(BigDecimal newBalance);
+
+    default Account deposit(BigDecimal amount) {
+        if (amount.signum() <= 0) {
             throw new IllegalArgumentException("Deposit amount must be positive.");
         }
-        balance += amount;
+        return withBalance(balance().add(amount));
     }
 
-    public long getAccountNumber() {
-        return accountNumber;
-    }
-
-    public void setAccountNumber(long accountNumber) {
-        this.accountNumber = accountNumber;
-    }
-
-    public long getCustomerId() {
-        return customerId;
-    }
-
-    public void setCustomerId(long customerId) {
-        this.customerId = customerId;
-    }
-
-    public double getBalance() {
-        return balance;
-    }
-
-    public void setBalance(double balance) {
-        this.balance = balance;
-    }
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /** Accounts are equal if they have the same account number (DB primary key) and concrete type. */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        Account other = (Account) o;
-        return accountNumber == other.accountNumber;
-    }
-
-    @Override
-    public int hashCode() {
-        return Long.hashCode(accountNumber);
+    default Account withdraw(BigDecimal amount) throws InsufficientBalanceException {
+        if (amount.signum() <= 0) {
+            throw new IllegalArgumentException("Withdrawal amount must be positive.");
+        }
+        if (amount.compareTo(balance()) > 0) {
+            throw new InsufficientBalanceException("Insufficient funds for withdrawal.");
+        }
+        return withBalance(balance().subtract(amount));
     }
 }
