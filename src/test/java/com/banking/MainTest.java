@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -378,30 +377,4 @@ class MainTest {
         verify(bank).createCustomer(new CreateCustomerRequest("Ada", "ada@x.com", "555"));
     }
 
-    // describe
-
-    @Test
-    void describe_noCause_returnsMessage() {
-        assertEquals("boom", Main.describe(new IllegalStateException("boom")));
-    }
-
-    @Test
-    void describe_causeAddsInfo_appendsRootCause() {
-        Exception e = new IllegalStateException("Create failed", new RuntimeException("Connection refused"));
-
-        assertEquals("Create failed (cause: Connection refused)", Main.describe(e));
-    }
-
-    @Test
-    void describe_causeAlreadyInMessage_notDuplicated() {
-        Exception e = new IllegalStateException("Create failed: Connection refused",
-            new RuntimeException("Connection refused"));
-
-        assertEquals("Create failed: Connection refused", Main.describe(e));
-    }
-
-    @Test
-    void describe_nullMessageAndNoCause_returnsNull() {
-        assertNull(Main.describe(new IllegalStateException()));
-    }
 }

@@ -10,6 +10,7 @@ import com.banking.exception.DataAccessException;
 import com.banking.model.Account;
 import com.banking.service.DefaultBankService;
 import com.banking.cli.ConsoleInput;
+import com.banking.cli.ErrorReporter;
 
 public class Main {
     static BankService bo = null;
@@ -181,7 +182,7 @@ public class Main {
                 System.out.println("Created: " + created);
             }
         } catch (IllegalArgumentException | IllegalStateException | DataAccessException e) {
-            System.out.println("Error creating account: " + describe(e));
+            System.out.println("Error creating account: " + ErrorReporter.describe(e));
         }
     }
 
@@ -199,24 +200,11 @@ public class Main {
                 System.out.println("Created: " + created);
             }
         } catch (IllegalArgumentException | IllegalStateException | DataAccessException e) {
-            System.out.println("Failed to create customer: " + describe(e));
+            System.out.println("Failed to create customer: " + ErrorReporter.describe(e));
         }
     }
 
     /** Collects the customer ID to lookup */
-
-    /** Message for the user: the exception's message plus the underlying cause, if it adds anything. */
-    static String describe(Throwable e) {
-        Throwable root = e;
-        while (root.getCause() != null) {
-            root = root.getCause();
-        }
-        String message = e.getMessage();
-        if (root != e && root.getMessage() != null && (message == null || !message.contains(root.getMessage()))) {
-            return message + " (cause: " + root.getMessage() + ")";
-        }
-        return message;
-    }
 
     /** Prompts for the chosen operation's arguments and calls the bank. */
     static void dispatch(BANK_OP op, BankService bank) {
