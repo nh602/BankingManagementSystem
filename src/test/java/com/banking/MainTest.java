@@ -30,6 +30,7 @@ import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.CreateCustomerRequest;
 import com.banking.dto.CustomerDTO;
 import com.banking.dto.UpdateCustomerRequest;
+import com.banking.exception.DataAccessException;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.DuplicateCustomerException;
@@ -87,6 +88,16 @@ class MainTest {
         assertDoesNotThrow(() -> Main.dispatch(Main.BANK_OP.CREATE_ACCOUNT, bank));
 
         assertTrue(out.toString().contains("Error creating account: No customer exists with id 7."));
+    }
+
+    @Test
+    void createAccount_dataAccessFailure_printsErrorAndContinues() {
+        script("7\n1\n150.00\n");
+        when(bank.createAccount(any())).thenThrow(new DataAccessException("Create account failed: db says no"));
+
+        assertDoesNotThrow(() -> Main.dispatch(Main.BANK_OP.CREATE_ACCOUNT, bank));
+
+        assertTrue(out.toString().contains("Error creating account: Create account failed: db says no"));
     }
 
     @Test

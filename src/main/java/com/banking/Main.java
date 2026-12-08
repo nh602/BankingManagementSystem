@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 
 import com.banking.dto.*;
+import com.banking.exception.DataAccessException;
 import com.banking.model.Account;
 import com.banking.operations.BankingOperations;
 import com.banking.utility.*;
@@ -177,7 +178,7 @@ public class Main {
             } else {
                 System.out.println("Created: " + created);
             }
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (IllegalArgumentException | IllegalStateException | DataAccessException e) {
             System.out.println("Error creating account: " + describe(e));
         }
     }
@@ -195,7 +196,7 @@ public class Main {
             } else {
                 System.out.println("Created: " + created);
             }
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (IllegalArgumentException | IllegalStateException | DataAccessException e) {
             System.out.println("Failed to create customer: " + describe(e));
         }
     }

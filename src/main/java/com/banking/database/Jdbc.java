@@ -10,6 +10,8 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.banking.exception.DataAccessException;
+
 /** Small JDBC helpers shared by the repositories. */
 public final class Jdbc {
     private static final Logger log = LoggerFactory.getLogger(Jdbc.class);
@@ -72,8 +74,8 @@ public final class Jdbc {
     }
 
     /** Wraps a SQLException, keeping the database's own reason in the message so it is not lost. */
-    public static IllegalStateException translate(SQLException e, String context) {
+    public static DataAccessException translate(SQLException e, String context) {
         log.error("{} (SQLState={}, errorCode={})", context, e.getSQLState(), e.getErrorCode(), e);
-        return new IllegalStateException(context + ": " + e.getMessage(), e);
+        return new DataAccessException(context + ": " + e.getMessage(), e);
     }
 }

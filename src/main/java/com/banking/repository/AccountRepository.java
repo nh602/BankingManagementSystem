@@ -12,6 +12,7 @@ import com.banking.database.Binder;
 import com.banking.database.ConnectionProvider;
 import com.banking.database.Jdbc;
 import com.banking.database.RowMappers;
+import com.banking.exception.DataAccessException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Account;
@@ -40,13 +41,13 @@ public class AccountRepository {
                 try {
                     return findByNumber(accountNumber);
                 } catch (InvalidAccountException e) {
-                    throw new IllegalStateException(
+                    throw new DataAccessException(
                         "Account was created but could not be read back: " + e.getMessage(), e);
                 }
             }
         }
         log.error("Could not generate a unique account number after {} attempts", MAX_NUMBER_ATTEMPTS);
-        throw new IllegalStateException("Could not generate a unique account number");
+        throw new DataAccessException("Could not generate a unique account number");
     }
 
     /** @return true if inserted, false if the account number was already in use */
@@ -80,8 +81,7 @@ public class AccountRepository {
             executeForAccount(conn, "DELETE FROM account WHERE account_number = ?", accountNumber,
                 ps -> ps.setLong(1, accountNumber));
         } catch (SQLException e) {
-            log.error("Delete account {} failed", accountNumber, e);
-            throw new IllegalStateException("Delete account failed", e);
+            throw Jdbc.translate(e, "Delete account failed");
         }
     }
 
@@ -92,8 +92,7 @@ public class AccountRepository {
                 ps.setLong(2, accountNumber);
             });
         } catch (SQLException e) {
-            log.error("Update account {} failed", accountNumber, e);
-            throw new IllegalStateException("Update account failed", e);
+            throw Jdbc.translate(e, "Update account failed");
         }
 
         return findByNumber(accountNumber);

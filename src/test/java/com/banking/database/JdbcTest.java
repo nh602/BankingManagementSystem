@@ -16,6 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import com.banking.exception.DataAccessException;
 import com.banking.support.JdbcMockTest;
 
 class JdbcTest extends JdbcMockTest {
@@ -58,7 +59,7 @@ class JdbcTest extends JdbcMockTest {
         SQLException boom = sqlError(1);
         when(ps.executeQuery()).thenThrow(boom);
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        DataAccessException e = assertThrows(DataAccessException.class,
             () -> Jdbc.queryOne(connections, SQL, p -> { }, r -> "x", "Lookup failed"));
 
         assertEquals("Lookup failed: db says no", e.getMessage());
@@ -70,13 +71,13 @@ class JdbcTest extends JdbcMockTest {
     void queryOne_connectionUnavailable_isWrapped() {
         ConnectionProvider broken = () -> { throw sqlError(2); };
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(DataAccessException.class,
             () -> Jdbc.queryOne(broken, SQL, p -> { }, r -> "x", "ctx"));
     }
 
     @Test
     void queryOne_binderFailure_isWrapped() throws SQLException {
-        assertThrows(IllegalStateException.class, () -> Jdbc.queryOne(connections, SQL, p -> {
+        assertThrows(DataAccessException.class, () -> Jdbc.queryOne(connections, SQL, p -> {
             throw sqlError(3);
         }, r -> "x", "ctx"));
     }
@@ -111,7 +112,7 @@ class JdbcTest extends JdbcMockTest {
     void queryList_sqlException_isWrapped() throws SQLException {
         when(ps.executeQuery()).thenThrow(sqlError(4));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        DataAccessException e = assertThrows(DataAccessException.class,
             () -> Jdbc.queryList(connections, SQL, r -> "x", "List failed"));
 
         assertTrue(e.getMessage().startsWith("List failed"));
@@ -121,7 +122,7 @@ class JdbcTest extends JdbcMockTest {
     void queryList_mapperFailure_isWrappedAndResourcesClosed() throws SQLException {
         when(rs.next()).thenReturn(true);
 
-        assertThrows(IllegalStateException.class, () -> Jdbc.queryList(connections, SQL, p -> { }, r -> {
+        assertThrows(DataAccessException.class, () -> Jdbc.queryList(connections, SQL, p -> { }, r -> {
             throw sqlError(5);
         }, "ctx"));
 
@@ -146,9 +147,9 @@ class JdbcTest extends JdbcMockTest {
     void translate_keepsContextDatabaseMessageAndCause() {
         SQLException cause = sqlError(7);
 
-        IllegalStateException e = Jdbc.translate(cause, "Something failed");
+        DataAccessException e = Jdbc.translate(cause, "ctx");
 
-        assertEquals("Something failed: db says no", e.getMessage());
+        assertEquals("ctx: db says no", e.getMessage());
         assertSame(cause, e.getCause());
     }
 }

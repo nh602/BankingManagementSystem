@@ -22,6 +22,7 @@ import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Account;
 import com.banking.model.Account.AccountType;
 import com.banking.model.SavingsAccount;
+import com.banking.exception.DataAccessException;
 import com.banking.support.JdbcMockTest;
 
 class AccountRepositoryTest extends JdbcMockTest {
@@ -72,7 +73,7 @@ class AccountRepositoryTest extends JdbcMockTest {
     void create_numberAlwaysTaken_givesUpAfterFiveAttempts() throws Exception {
         when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_DUPLICATE_KEY));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        DataAccessException e = assertThrows(DataAccessException.class,
             () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
 
         assertEquals("Could not generate a unique account number", e.getMessage());
@@ -94,7 +95,7 @@ class AccountRepositoryTest extends JdbcMockTest {
     void create_otherSqlError_isWrapped() throws Exception {
         when(ps.executeUpdate()).thenThrow(sqlError(1));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        DataAccessException e = assertThrows(DataAccessException.class,
             () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
 
         assertEquals("Create account failed: db says no", e.getMessage());
@@ -105,7 +106,7 @@ class AccountRepositoryTest extends JdbcMockTest {
         when(ps.executeUpdate()).thenReturn(1);
         when(rs.next()).thenReturn(false);
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        DataAccessException e = assertThrows(DataAccessException.class,
             () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
 
         assertInstanceOf(InvalidAccountException.class, e.getCause());
@@ -137,7 +138,7 @@ class AccountRepositoryTest extends JdbcMockTest {
     void findByNumber_sqlError_isWrapped() throws Exception {
         when(ps.executeQuery()).thenThrow(sqlError(1));
 
-        assertThrows(IllegalStateException.class, () -> repo.findByNumber(1L));
+        assertThrows(DataAccessException.class, () -> repo.findByNumber(1L));
     }
 
     // delete
@@ -165,7 +166,7 @@ class AccountRepositoryTest extends JdbcMockTest {
         SQLException boom = sqlError(1);
         when(ps.executeUpdate()).thenThrow(boom);
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> repo.delete(1L));
+        DataAccessException e = assertThrows(DataAccessException.class, () -> repo.delete(1L));
 
         assertSame(boom, e.getCause());
     }
@@ -198,7 +199,7 @@ class AccountRepositoryTest extends JdbcMockTest {
     void updateBalance_sqlError_isWrapped() throws Exception {
         when(ps.executeUpdate()).thenThrow(sqlError(1));
 
-        assertThrows(IllegalStateException.class, () -> repo.updateBalance(1L, BigDecimal.ONE));
+        assertThrows(DataAccessException.class, () -> repo.updateBalance(1L, BigDecimal.ONE));
     }
 
     // getBalance  (currently a stub that always returns ZERO)

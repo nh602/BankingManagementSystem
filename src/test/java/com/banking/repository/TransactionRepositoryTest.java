@@ -21,6 +21,7 @@ import org.mockito.InOrder;
 
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
+import com.banking.exception.DataAccessException;
 import com.banking.support.JdbcMockTest;
 
 class TransactionRepositoryTest extends JdbcMockTest {
@@ -94,9 +95,9 @@ class TransactionRepositoryTest extends JdbcMockTest {
         SQLException boom = sqlError(1);
         when(ps.executeUpdate()).thenThrow(boom);
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> repo.deposit(FROM, TEN));
+        DataAccessException e = assertThrows(DataAccessException.class, () -> repo.deposit(FROM, TEN));
 
-        assertEquals("Deposit failed", e.getMessage());
+        assertTrue(e.getMessage().startsWith("Deposit failed"));
         assertSame(boom, e.getCause());
         verify(conn).rollback();
         verify(conn).setAutoCommit(true);
@@ -109,7 +110,7 @@ class TransactionRepositoryTest extends JdbcMockTest {
         when(ps.executeUpdate()).thenThrow(original);
         org.mockito.Mockito.doThrow(rollbackFailure).when(conn).rollback();
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> repo.deposit(FROM, TEN));
+        DataAccessException e = assertThrows(DataAccessException.class, () -> repo.deposit(FROM, TEN));
 
         assertSame(original, e.getCause());
         assertTrue(java.util.Arrays.asList(original.getSuppressed()).contains(rollbackFailure));
@@ -119,7 +120,7 @@ class TransactionRepositoryTest extends JdbcMockTest {
     void deposit_connectionUnavailable_isWrapped() {
         TransactionRepository broken = new TransactionRepository(() -> { throw sqlError(1); });
 
-        assertThrows(IllegalStateException.class, () -> broken.deposit(FROM, TEN));
+        assertThrows(DataAccessException.class, () -> broken.deposit(FROM, TEN));
     }
 
     // withdraw
@@ -151,7 +152,7 @@ class TransactionRepositoryTest extends JdbcMockTest {
     void withdraw_otherIntegrityViolation_isNotTreatedAsInsufficientFunds() throws Exception {
         when(ps.executeUpdate()).thenThrow(new SQLIntegrityConstraintViolationException("fk", "23000", 1452));
 
-        assertThrows(IllegalStateException.class, () -> repo.withdraw(FROM, TEN));
+        assertThrows(DataAccessException.class, () -> repo.withdraw(FROM, TEN));
     }
 
     @Test
@@ -174,9 +175,9 @@ class TransactionRepositoryTest extends JdbcMockTest {
     void withdraw_sqlError_isWrapped() throws Exception {
         when(ps.executeUpdate()).thenThrow(sqlError(1));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> repo.withdraw(FROM, TEN));
+        DataAccessException e = assertThrows(DataAccessException.class, () -> repo.withdraw(FROM, TEN));
 
-        assertEquals("Withdrawal failed", e.getMessage());
+        assertTrue(e.getMessage().startsWith("Withdrawal failed"));
     }
 
     // transfer  (currently an empty stub in TransactionRepository)

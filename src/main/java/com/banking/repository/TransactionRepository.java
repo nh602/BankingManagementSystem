@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.banking.database.ConnectionProvider;
+import com.banking.database.Jdbc;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Transaction.TransactionType;
@@ -34,8 +35,7 @@ public class TransactionRepository {
             applyBalanceChange(accountNumber, amount, TransactionType.DEPOSIT,
                 "UPDATE account SET balance = balance + ? WHERE account_number = ?");
         } catch (SQLException e) {
-            log.error("Deposit failed for account {}", accountNumber, e);
-            throw new IllegalStateException("Deposit failed", e);
+            throw Jdbc.translate(e, "Deposit failed");
         }
     }
 
@@ -54,8 +54,7 @@ public class TransactionRepository {
                 throw new InsufficientBalanceException(
                     "Insufficient funds for withdrawal from account %d".formatted(accountNumber));
             }
-            log.error("Withdrawal failed for account {}", accountNumber, e);
-            throw new IllegalStateException("Withdrawal failed", e);
+            throw Jdbc.translate(e, "Withdrawal failed");
         }
     }
 

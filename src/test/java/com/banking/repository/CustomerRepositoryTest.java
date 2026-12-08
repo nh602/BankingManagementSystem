@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import com.banking.exception.DuplicateCustomerException;
 import com.banking.model.Customer;
+import com.banking.exception.DataAccessException;
 import com.banking.support.JdbcMockTest;
 
 class CustomerRepositoryTest extends JdbcMockTest {
@@ -64,7 +65,7 @@ class CustomerRepositoryTest extends JdbcMockTest {
     void create_otherSqlError_isWrapped() throws Exception {
         when(ps.executeUpdate()).thenThrow(sqlError(1));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class,
+        DataAccessException e = assertThrows(DataAccessException.class,
             () -> repo.create("Ada", null, null));
 
         assertEquals("Create customer failed: db says no", e.getMessage());
@@ -110,7 +111,7 @@ class CustomerRepositoryTest extends JdbcMockTest {
     void findById_sqlError_isWrapped() throws Exception {
         when(ps.executeQuery()).thenThrow(sqlError(1));
 
-        assertThrows(IllegalStateException.class, () -> repo.findById(5L));
+        assertThrows(DataAccessException.class, () -> repo.findById(5L));
     }
 
     @Test
@@ -149,7 +150,7 @@ class CustomerRepositoryTest extends JdbcMockTest {
     void delete_sqlError_isWrapped() throws Exception {
         when(ps.executeUpdate()).thenThrow(sqlError(1));
 
-        assertThrows(IllegalStateException.class, () -> repo.delete(5L));
+        assertThrows(DataAccessException.class, () -> repo.delete(5L));
     }
 
     @Test
