@@ -42,6 +42,25 @@ public class TransactionRepository {
 
     public void transfer(long fromAccountNumber, long toAccountNumber, BigDecimal amount)
             throws InsufficientBalanceException, InvalidAccountException {
+        try (DbTransaction transaction = DbTransaction.begin(connections)) {
+            Connection conn = transaction.connection();
+            Account first = AccountRepository.lockByNumber(conn, Math.min(fromAccountNumber, toAccountNumber));
+            Account second = AccountRepository.lockByNumber(conn, Math.max(fromAccountNumber, toAccountNumber));
+            Account from = fromAccountNumber < toAccountNumber ? first : second;
+            Account to = fromAccountNumber < toAccountNumber ? second : first;
+            Account updatedFrom = from.withdraw(amount);
+            Account updatedTo = to.deposit(amount);
+            AccountRepository.saveBalance(conn, updatedFrom);
+            AccountRepository.saveBalance(conn, updatedTo);
+            long reference = NumberGenerator.generate();
+            insertEntry(conn, from.accountId(), TransactionType.TRANSFER_OUT, amount, reference);
+            insertEntry(conn, to.accountId(), TransactionType.TRANSFER_IN, amount, reference);
+            transaction.commit();
+            log.info("Transfer of {} committed from account {} to account {}", amount,
+                fromAccountNumber, toAccountNumber);
+        } catch (SQLException e) {
+            throw Jdbc.translate(e, "Transfer failed");
+        }
     }
 
     @FunctionalInterface

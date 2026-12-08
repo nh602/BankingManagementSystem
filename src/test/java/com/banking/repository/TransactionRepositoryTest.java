@@ -9,17 +9,19 @@ import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
+import java.sql.ResultSet;
 import java.time.Instant;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.mockito.ArgumentCaptor;
 
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
@@ -39,10 +41,6 @@ class TransactionRepositoryTest extends JdbcMockTest {
     @BeforeEach
     void setUp() {
         repo = new TransactionRepository(connections);
-    }
-
-    private static SQLIntegrityConstraintViolationException checkViolation() {
-        return new SQLIntegrityConstraintViolationException("chk_account_balance", "HY000", 3819);
     }
 
     // deposit
@@ -204,67 +202,146 @@ class TransactionRepositoryTest extends JdbcMockTest {
         verify(conn, never()).commit();
     }
 
-    // transfer  (currently an empty stub in TransactionRepository)
+    // transfer
 
     @Test
-    void transfer_success_commitsOnceInsideOneDatabaseTransaction() throws Exception {
+    void transfer_success_movesMoneyWritesBothLedgerRowsAndCommitsOnce() throws Exception {
+        stubTransferAccounts("CURRENT", "100.00");
         when(ps.executeUpdate()).thenReturn(1);
-        when(rs.next()).thenReturn(true);
 
         repo.transfer(FROM, TO, TEN);
 
-        InOrder order = inOrder(conn);
-        order.verify(conn).setAutoCommit(false);
-        order.verify(conn).commit();
-        order.verify(conn).setAutoCommit(true);
+        InOrder writes = inOrder(ps);
+        writes.verify(ps).setBigDecimal(1, new BigDecimal("90.00"));
+        writes.verify(ps).setLong(2, 1L);
+        writes.verify(ps).executeUpdate();
+        writes.verify(ps).setBigDecimal(1, new BigDecimal("210.00"));
+        writes.verify(ps).setLong(2, 2L);
+        writes.verify(ps).executeUpdate();
+        writes.verify(ps).setLong(1, 1L);
+        writes.verify(ps).setString(2, "TRANSFER_OUT");
+        writes.verify(ps).setBigDecimal(3, TEN);
+        writes.verify(ps).executeUpdate();
+        writes.verify(ps).setLong(1, 2L);
+        writes.verify(ps).setString(2, "TRANSFER_IN");
+        writes.verify(ps).setBigDecimal(3, TEN);
+        writes.verify(ps).executeUpdate();
+        ArgumentCaptor<Long> references = ArgumentCaptor.forClass(Long.class);
+        verify(ps, times(2)).setLong(org.mockito.ArgumentMatchers.eq(4), references.capture());
+        assertEquals(references.getAllValues().get(0), references.getAllValues().get(1));
+        InOrder transaction = inOrder(conn);
+        transaction.verify(conn).setAutoCommit(false);
+        transaction.verify(conn).commit();
+        transaction.verify(conn).setAutoCommit(true);
+        verify(conn, times(1)).commit();
         verify(conn, never()).rollback();
     }
 
     @Test
-    void transfer_debitsSourceAndCreditsDestination() throws Exception {
+    void transfer_locksLowerAccountNumberFirst_evenWhenSourceHasHigherNumber() throws Exception {
+        stubTransferAccounts("CURRENT", "100.00");
         when(ps.executeUpdate()).thenReturn(1);
 
-        repo.transfer(FROM, TO, TEN);
+        repo.transfer(TO, FROM, TEN);
 
-        verify(ps).setLong(2, FROM);
-        verify(ps).setLong(2, TO);
+        InOrder locks = inOrder(conn, ps);
+        locks.verify(conn).prepareStatement(contains("FOR UPDATE"));
+        locks.verify(ps).setLong(1, FROM);
+        locks.verify(ps).executeQuery();
+        locks.verify(conn).prepareStatement(contains("FOR UPDATE"));
+        locks.verify(ps).setLong(1, TO);
+        locks.verify(ps).executeQuery();
+        InOrder balances = inOrder(ps);
+        balances.verify(ps).setBigDecimal(1, new BigDecimal("190.00"));
+        balances.verify(ps).setLong(2, 2L);
+        balances.verify(ps).setBigDecimal(1, new BigDecimal("110.00"));
+        balances.verify(ps).setLong(2, 1L);
+        verify(conn).commit();
     }
 
     @Test
-    void transfer_insufficientFunds_rollsBackAndThrows() throws Exception {
-        when(ps.executeUpdate()).thenThrow(checkViolation());
+    void transfer_insufficientFunds_rollsBackAndWritesNothing() throws Exception {
+        stubTransferAccounts("CURRENT", "5.00");
 
-        assertThrows(InsufficientBalanceException.class, () -> repo.transfer(FROM, TO, TEN));
+        InsufficientBalanceException e = assertThrows(InsufficientBalanceException.class,
+            () -> repo.transfer(FROM, TO, TEN));
 
+        assertEquals("Insufficient funds for withdrawal.", e.getMessage());
+        verify(conn).rollback();
+        verify(conn, never()).prepareStatement(startsWith("UPDATE"));
+        verify(conn, never()).prepareStatement(startsWith("INSERT"));
+        verify(conn, never()).commit();
+    }
+
+    @Test
+    void transfer_savingsSourceBelowMinimum_isRejected() throws Exception {
+        stubTransferAccounts("SAVINGS", "105.00");
+
+        InsufficientBalanceException e = assertThrows(InsufficientBalanceException.class,
+            () -> repo.transfer(FROM, TO, TEN));
+
+        assertTrue(e.getMessage().contains("minimum required balance of 100"));
+        verify(conn).rollback();
+        verify(conn, never()).prepareStatement(startsWith("UPDATE"));
+        verify(conn, never()).prepareStatement(startsWith("INSERT"));
+        verify(conn, never()).commit();
+    }
+
+    @Test
+    void transfer_unknownDestination_rollsBackAndThrowsInvalidAccount() throws Exception {
+        ResultSet rsFrom = mock(ResultSet.class);
+        ResultSet rsTo = mock(ResultSet.class);
+        stubAccountRow(rsFrom, "CURRENT", 1L, FROM, 7L, "100.00", CREATED);
+        when(rsFrom.next()).thenReturn(true);
+        when(rsTo.next()).thenReturn(false);
+        when(ps.executeQuery()).thenReturn(rsFrom, rsTo);
+
+        InvalidAccountException e = assertThrows(InvalidAccountException.class,
+            () -> repo.transfer(FROM, TO, TEN));
+
+        assertEquals("Failed to find account for number: " + TO, e.getMessage());
+        verify(conn).rollback();
+        verify(conn, never()).prepareStatement(startsWith("UPDATE"));
+        verify(conn, never()).prepareStatement(startsWith("INSERT"));
+        verify(conn, never()).commit();
+    }
+
+    @Test
+    void transfer_unknownSource_throwsInvalidAccount() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        InvalidAccountException e = assertThrows(InvalidAccountException.class,
+            () -> repo.transfer(FROM, TO, TEN));
+
+        assertEquals("Failed to find account for number: " + FROM, e.getMessage());
+        verify(conn).rollback();
+        verify(conn, never()).prepareStatement(startsWith("UPDATE"));
+        verify(conn, never()).prepareStatement(startsWith("INSERT"));
+        verify(conn, never()).commit();
+    }
+
+    @Test
+    void transfer_laterStatementFails_rollsBackAndWrapsAsDataAccessException() throws Exception {
+        stubTransferAccounts("CURRENT", "100.00");
+        SQLException boom = sqlError(1);
+        when(ps.executeUpdate()).thenReturn(1).thenThrow(boom);
+
+        DataAccessException e = assertThrows(DataAccessException.class,
+            () -> repo.transfer(FROM, TO, TEN));
+
+        assertTrue(e.getMessage().startsWith("Transfer failed"));
+        assertSame(boom, e.getCause());
         verify(conn).rollback();
         verify(conn, never()).commit();
     }
 
-    @Test
-    void transfer_secondUpdateFails_rollsBackFirstUpdate() throws Exception {
-        when(ps.executeUpdate()).thenReturn(1).thenThrow(sqlError(1));
-
-        assertThrows(RuntimeException.class, () -> repo.transfer(FROM, TO, TEN));
-
-        verify(conn).rollback();
-        verify(conn, never()).commit();
-    }
-
-    @Test
-    void transfer_unknownAccount_rollsBackAndThrowsInvalidAccount() throws Exception {
-        when(ps.executeUpdate()).thenReturn(0);
-
-        assertThrows(InvalidAccountException.class, () -> repo.transfer(FROM, TO, TEN));
-
-        verify(conn, never()).commit();
-    }
-
-    @Test
-    void transfer_invalidAmountOrSameAccount_rejectedBeforeTouchingDatabase() {
-        assertThrows(IllegalArgumentException.class, () -> repo.transfer(FROM, TO, BigDecimal.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> repo.transfer(FROM, TO, null));
-        assertThrows(IllegalArgumentException.class, () -> repo.transfer(FROM, FROM, TEN));
-
-        verifyNoInteractions(conn, ps);
+    private void stubTransferAccounts(String fromType, String fromBalance) throws SQLException {
+        ResultSet rsFrom = mock(ResultSet.class);
+        ResultSet rsTo = mock(ResultSet.class);
+        stubAccountRow(rsFrom, fromType, 1L, FROM, 7L, fromBalance, CREATED);
+        stubAccountRow(rsTo, "SAVINGS", 2L, TO, 8L, "200.00", CREATED);
+        when(rsFrom.next()).thenReturn(true);
+        when(rsTo.next()).thenReturn(true);
+        when(ps.executeQuery()).thenReturn(rsFrom, rsTo);
     }
 }

@@ -50,12 +50,18 @@ public abstract class JdbcMockTest {
     /** Stubs the current row of {@code rs} as an account row. */
     protected void stubAccountRow(String type, long id, long number, long customerId, String balance,
             Instant created) throws SQLException {
-        lenient().when(rs.getString("account_type")).thenReturn(type);
-        lenient().when(rs.getLong("account_id")).thenReturn(id);
-        lenient().when(rs.getLong("account_number")).thenReturn(number);
-        lenient().when(rs.getLong("customer_id")).thenReturn(customerId);
-        lenient().when(rs.getBigDecimal("balance")).thenReturn(new BigDecimal(balance));
-        lenient().when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(created));
+        stubAccountRow(rs, type, id, number, customerId, balance, created);
+    }
+
+    /** Stubs the current row of a specific result set as an account row. */
+    protected void stubAccountRow(ResultSet target, String type, long id, long number,
+            long customerId, String balance, Instant created) throws SQLException {
+        lenient().when(target.getString("account_type")).thenReturn(type);
+        lenient().when(target.getLong("account_id")).thenReturn(id);
+        lenient().when(target.getLong("account_number")).thenReturn(number);
+        lenient().when(target.getLong("customer_id")).thenReturn(customerId);
+        lenient().when(target.getBigDecimal("balance")).thenReturn(new BigDecimal(balance));
+        lenient().when(target.getTimestamp("created_at")).thenReturn(Timestamp.from(created));
     }
 
     protected void stubCustomerRow(long id, String name, String email, String phone) throws SQLException {
