@@ -30,12 +30,12 @@ class TransactionTest {
     @Test
     void equals_valueBased() {
         assertEquals(tx(TransactionType.WITHDRAW), tx(TransactionType.WITHDRAW));
-        assertNotEquals(tx(TransactionType.WITHDRAW), tx(TransactionType.TRANSFER));
+        assertNotEquals(tx(TransactionType.WITHDRAW), tx(TransactionType.TRANSFER_OUT));
     }
 
     @Test
     void transactionType_matchesDatabaseEnum() {
-        assertEquals(java.util.List.of("DEPOSIT", "WITHDRAW", "TRANSFER"),
+        assertEquals(java.util.List.of("DEPOSIT", "WITHDRAW", "TRANSFER_OUT", "TRANSFER_IN"),
             java.util.Arrays.stream(TransactionType.values()).map(Enum::name).toList());
     }
 }

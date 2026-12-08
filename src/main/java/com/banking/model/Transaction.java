@@ -11,6 +11,7 @@ public record Transaction(long transactionId, long accountId, TransactionType tr
     public enum TransactionType {
         DEPOSIT,
         WITHDRAW,
-        TRANSFER
+        TRANSFER_OUT,
+        TRANSFER_IN
     }
 }
