@@ -1,0 +1,8 @@
+package com.banking.dto;
+
+/** Input for updating a customer; same field rules as {@link CreateCustomerRequest}. */
+public record UpdateCustomerRequest(long customerId, String name, String email, String phone) {
+    public UpdateCustomerRequest {
+        CustomerFieldRules.validate(name, email, phone);
+    }
+}
