@@ -20,15 +20,30 @@ public sealed interface Account permits CurrentAccount, SavingsAccount {
 
     /** Mirrors the account.account_type ENUM column. */
     enum AccountType {
-        SAVINGS,
-        CURRENT
+        SAVINGS(BigDecimal.valueOf(100)),
+        CURRENT(BigDecimal.ZERO);
+
+        private final BigDecimal minimumBalance;
+
+        AccountType(BigDecimal minimumBalance) {
+            this.minimumBalance = minimumBalance;
+        }
+
+        public BigDecimal minimumBalance() {
+            return minimumBalance;
+        }
     }
 
     long accountId();           // DB primary key (auto-increment)
     long accountNumber();       // app-generated random number, unique
     long customerId();
     BigDecimal balance();
+    AccountType accountType();
     Instant createdAt();        // DB value
+
+    default BigDecimal minimumBalance() {
+        return accountType().minimumBalance();
+    }
 
     /** Builds the concrete Account subtype matching the given type (e.g. from a DB row). */
     static Account of(AccountType type, long accountId, long accountNumber, long customerId,
@@ -53,9 +68,20 @@ public sealed interface Account permits CurrentAccount, SavingsAccount {
         if (amount.signum() <= 0) {
             throw new IllegalArgumentException("Withdrawal amount must be positive.");
         }
-        if (amount.compareTo(balance()) > 0) {
-            throw new InsufficientBalanceException("Insufficient funds for withdrawal.");
+        BigDecimal newBalance = balance().subtract(amount);
+        if (newBalance.compareTo(minimumBalance()) < 0) {
+            throw new InsufficientBalanceException(minimumBalance().signum() == 0
+                ? "Insufficient funds for withdrawal."
+                : "Withdrawal would result in balance below minimum required balance of " + minimumBalance());
         }
-        return withBalance(balance().subtract(amount));
+        return withBalance(newBalance);
+    }
+
+    default Account overrideBalance(BigDecimal newBalance) {
+        if (newBalance == null || newBalance.compareTo(minimumBalance()) < 0) {
+            throw new IllegalArgumentException(String.format(
+                "Balance must be at least %s for a %s account.", minimumBalance(), accountType()));
+        }
+        return withBalance(newBalance);
     }
 }

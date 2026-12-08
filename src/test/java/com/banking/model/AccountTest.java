@@ -23,6 +23,12 @@ class AccountTest {
     }
 
     @Test
+    void accountType_enumMinimums() {
+        assertEquals(BigDecimal.valueOf(100), AccountType.SAVINGS.minimumBalance());
+        assertEquals(BigDecimal.ZERO, AccountType.CURRENT.minimumBalance());
+    }
+
+    @Test
     void deposit_positiveAmount_returnsNewAccountWithIncreasedBalance() {
         Account original = current(1, "50.00");
 

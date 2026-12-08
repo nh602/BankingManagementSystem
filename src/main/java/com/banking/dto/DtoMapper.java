@@ -1,9 +1,7 @@
 package com.banking.dto;
 
 import com.banking.model.Account;
-import com.banking.model.CurrentAccount;
 import com.banking.model.Customer;
-import com.banking.model.SavingsAccount;
 
 /** Converts domain objects to their response DTOs. Null in, null out. */
 public final class DtoMapper {
@@ -22,11 +20,7 @@ public final class DtoMapper {
         if (account == null) {
             return null;
         }
-        Account.AccountType type = switch (account) {
-            case SavingsAccount s -> Account.AccountType.SAVINGS;
-            case CurrentAccount c -> Account.AccountType.CURRENT;
-        };
-        return new AccountDTO(account.accountNumber(), account.customerId(), type,
+        return new AccountDTO(account.accountNumber(), account.customerId(), account.accountType(),
             account.balance(), account.createdAt());
     }
 }

@@ -8,6 +8,11 @@ public record CurrentAccount(long accountId, long accountNumber, long customerId
         implements Account {
 
     @Override
+    public AccountType accountType() {
+        return AccountType.CURRENT;
+    }
+
+    @Override
     public CurrentAccount withBalance(BigDecimal newBalance) {
         return new CurrentAccount(accountId, accountNumber, customerId, newBalance, createdAt);
     }

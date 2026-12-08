@@ -20,6 +20,57 @@ class SavingsAccountTest {
     }
 
     @Test
+    void accountType_savings_isSavings() {
+        assertEquals(Account.AccountType.SAVINGS, account("150.00").accountType());
+    }
+
+    @Test
+    void minimumBalance_savings_is100() {
+        assertEquals(BigDecimal.valueOf(100), account("150.00").minimumBalance());
+    }
+
+    @Test
+    void withdraw_belowMinimum_messageNamesMinimum() {
+        InsufficientBalanceException exception = assertThrows(InsufficientBalanceException.class,
+            () -> account("150.00").withdraw(new BigDecimal("50.01")));
+
+        assertEquals("Withdrawal would result in balance below minimum required balance of 100",
+            exception.getMessage());
+    }
+
+    @Test
+    void overrideBalance_savingsBelow100Rejected_exactly100Allowed() {
+        SavingsAccount original = account("150.00");
+        for (BigDecimal invalid : new BigDecimal[] {new BigDecimal("99.99"), null}) {
+            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> original.overrideBalance(invalid));
+            assertEquals("Balance must be at least 100 for a SAVINGS account.", exception.getMessage());
+        }
+
+        assertEquals(BigDecimal.valueOf(100), original.overrideBalance(BigDecimal.valueOf(100)).balance());
+        assertEquals(new BigDecimal("150.00"), original.balance());
+    }
+
+    @Test
+    void deposit_whileBelowMinimum_isAllowed() {
+        SavingsAccount original = account("60");
+        Account result = original.deposit(BigDecimal.TEN);
+
+        assertEquals(new BigDecimal("70"), result.balance());
+        assertEquals(new BigDecimal("60"), original.balance());
+    }
+
+    @Test
+    void withdraw_whenBelowMinimum_checksPositiveAmountFirst() {
+        SavingsAccount original = account("60.00");
+        for (BigDecimal invalid : new BigDecimal[] {BigDecimal.ZERO, new BigDecimal("-10")}) {
+            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> original.withdraw(invalid));
+            assertEquals("Withdrawal amount must be positive.", exception.getMessage());
+        }
+    }
+
+    @Test
     void withdraw_leavingExactlyMinBalance_succeeds() throws InsufficientBalanceException {
         Account result = account("150.00").withdraw(new BigDecimal("50.00"));
 
