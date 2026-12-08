@@ -1,12 +1,14 @@
 package com.banking.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 
@@ -141,7 +143,7 @@ class CustomerRepositoryTest extends JdbcMockTest {
         assertEquals(List.of(), repo.findAll());
     }
 
-    // delete / update  (currently empty stubs in CustomerRepository)
+    // delete / update
 
     @Test
     void delete_issuesDeleteForThatCustomer() throws Exception {
@@ -162,6 +164,28 @@ class CustomerRepositoryTest extends JdbcMockTest {
     }
 
     @Test
+    void delete_unknownCustomer_throwsInvalidCustomer() throws Exception {
+        when(ps.executeUpdate()).thenReturn(0);
+
+        InvalidCustomerException e = assertThrows(InvalidCustomerException.class,
+            () -> repo.delete(5L));
+
+        assertEquals("No customer exists with id 5.", e.getMessage());
+    }
+
+    @Test
+    void delete_customerWithAccounts_foreignKeyViolation_throwsInvalidCustomerWithGuidance() throws Exception {
+        SQLException cause = sqlError(MYSQL_REFERENCED_ROW);
+        when(ps.executeUpdate()).thenThrow(cause);
+
+        InvalidCustomerException e = assertThrows(InvalidCustomerException.class,
+            () -> repo.delete(5L));
+
+        assertEquals("Customer 5 still has accounts; delete them first.", e.getMessage());
+        assertSame(cause, e.getCause());
+    }
+
+    @Test
     void update_writesFieldsAndReturnsReloadedCustomer() throws Exception {
         when(ps.executeUpdate()).thenReturn(1);
         when(rs.next()).thenReturn(true);
@@ -170,13 +194,42 @@ class CustomerRepositoryTest extends JdbcMockTest {
         Customer updated = repo.update(5L, "Ada L", "ada@x.com", "555");
 
         assertEquals(new Customer(5L, "Ada L", "ada@x.com", "555"), updated);
+        verify(conn).prepareStatement("UPDATE customer SET name = ?, email = ?, phone = ? WHERE customer_id = ?");
         verify(ps).setString(1, "Ada L");
+        verify(ps).setString(2, "ada@x.com");
+        verify(ps).setString(3, "555");
+        verify(ps).setLong(4, 5L);
     }
 
     @Test
     void update_duplicateEmail_throwsDuplicateCustomer() throws Exception {
         when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_DUPLICATE_KEY));
 
-        assertThrows(DuplicateCustomerException.class, () -> repo.update(5L, "Ada", "taken@x.com", null));
+        DuplicateCustomerException e = assertThrows(DuplicateCustomerException.class,
+            () -> repo.update(5L, "Ada", "taken@x.com", null));
+
+        assertEquals("A customer with email 'taken@x.com' already exists.", e.getMessage());
+    }
+
+    @Test
+    void update_unknownCustomer_throwsInvalidCustomer() throws Exception {
+        when(ps.executeUpdate()).thenReturn(0);
+
+        InvalidCustomerException e = assertThrows(InvalidCustomerException.class,
+            () -> repo.update(5L, "Ada", "ada@x.com", null));
+
+        assertEquals("No customer exists with id 5.", e.getMessage());
+    }
+
+    @Test
+    void update_otherSqlError_isWrappedAsDataAccessException() throws Exception {
+        SQLException cause = sqlError(1);
+        when(ps.executeUpdate()).thenThrow(cause);
+
+        DataAccessException e = assertThrows(DataAccessException.class,
+            () -> repo.update(5L, "Ada", "ada@x.com", null));
+
+        assertEquals("Update customer failed: db says no", e.getMessage());
+        assertSame(cause, e.getCause());
     }
 }

@@ -53,18 +53,53 @@ public class CustomerRepository {
         } catch (SQLException e) {
             if (Jdbc.isDuplicateKey(e)) {
                 log.warn("Create customer rejected: duplicate email");
-                throw new DuplicateCustomerException(
-                    "A customer with email '%s' already exists.".formatted(email), e);
+                throw duplicateEmail(email, e);
             }
             throw Jdbc.translate(e, "Create customer failed");
         }
     }
 
     public void delete(long customerId) {
+        final String sql = "DELETE FROM customer WHERE customer_id = ?";
+
+        try {
+            if (Jdbc.executeUpdate(connections, sql, ps -> ps.setLong(1, customerId)) == 0) {
+                throw InvalidCustomerException.noSuchCustomer(customerId);
+            }
+        } catch (SQLException e) {
+            if (Jdbc.isReferencedRowViolation(e)) {
+                throw new InvalidCustomerException(
+                    "Customer %d still has accounts; delete them first.".formatted(customerId), e);
+            }
+            throw Jdbc.translate(e, "Delete customer failed");
+        }
     }
 
     public Customer update(long customerId, String name, String email, String phone) {
-        return null;
+        final String sql = "UPDATE customer SET name = ?, email = ?, phone = ? WHERE customer_id = ?";
+
+        try {
+            int updated = Jdbc.executeUpdate(connections, sql, ps -> {
+                ps.setString(1, name);
+                ps.setString(2, email);
+                ps.setString(3, phone);
+                ps.setLong(4, customerId);
+            });
+            if (updated == 0) {
+                throw InvalidCustomerException.noSuchCustomer(customerId);
+            }
+        } catch (SQLException e) {
+            if (Jdbc.isDuplicateKey(e)) {
+                throw duplicateEmail(email, e);
+            }
+            throw Jdbc.translate(e, "Update customer failed");
+        }
+        return findById(customerId);
+    }
+
+    private static DuplicateCustomerException duplicateEmail(String email, SQLException cause) {
+        return new DuplicateCustomerException(
+            "A customer with email '%s' already exists.".formatted(email), cause);
     }
 
     public List<Customer> findAll() {
