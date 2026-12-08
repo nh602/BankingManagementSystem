@@ -8,6 +8,7 @@ import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.CreateCustomerRequest;
 import com.banking.dto.CustomerDTO;
 import com.banking.dto.DepositRequest;
+import com.banking.dto.TransactionDTO;
 import com.banking.dto.WithdrawRequest;
 import com.banking.dto.TransferRequest;
 import com.banking.dto.UpdateAccountBalanceRequest;
@@ -33,6 +34,10 @@ public interface BankService {
     public void transfer(TransferRequest request)
         throws InsufficientBalanceException, InvalidAccountException;
     
+    /** @return the account's transactions, newest first; empty if there are none */
+    public List<TransactionDTO> listTransactions(long accountNumber)
+        throws InvalidAccountException;
+
     public BigDecimal getBalance(long accountNumber)
         throws InvalidAccountException;
 

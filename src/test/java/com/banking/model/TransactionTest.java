@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
@@ -12,8 +13,10 @@ import com.banking.model.Transaction.TransactionType;
 /** Transaction is an immutable record. */
 class TransactionTest {
 
+    private static final Instant CREATED = Instant.parse("2026-01-01T00:00:00Z");
+
     private static Transaction tx(TransactionType type) {
-        return new Transaction(1L, 2L, type, new BigDecimal("10.00"), 1_234_567_890L);
+        return new Transaction(1L, 2L, type, new BigDecimal("10.00"), 1_234_567_890L, CREATED);
     }
 
     @Test
@@ -25,6 +28,7 @@ class TransactionTest {
         assertEquals(TransactionType.DEPOSIT, t.transactionType());
         assertEquals(new BigDecimal("10.00"), t.amount());
         assertEquals(1_234_567_890L, t.transactionReference());
+        assertEquals(CREATED, t.createdAt());
     }
 
     @Test

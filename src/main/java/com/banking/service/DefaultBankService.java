@@ -14,6 +14,7 @@ import com.banking.dto.CustomerDTO;
 import com.banking.dto.DepositRequest;
 import com.banking.dto.WithdrawRequest;
 import com.banking.dto.TransferRequest;
+import com.banking.dto.TransactionDTO;
 import com.banking.dto.UpdateAccountBalanceRequest;
 import com.banking.dto.DtoMapper;
 import com.banking.dto.UpdateCustomerRequest;
@@ -84,6 +85,11 @@ public class DefaultBankService implements BankService {
             throws InsufficientBalanceException, InvalidAccountException {
         log.debug("Transfer requested: {} from account {} to account {}", request.amount(), request.fromAccountNumber(), request.toAccountNumber());
         transactions.transfer(request.fromAccountNumber(), request.toAccountNumber(), request.amount());
+    }
+
+    @Override
+    public List<TransactionDTO> listTransactions(long accountNumber) throws InvalidAccountException {
+        return transactions.findByAccountNumber(accountNumber).stream().map(DtoMapper::toDTO).toList();
     }
 
     @Override

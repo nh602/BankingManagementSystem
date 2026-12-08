@@ -29,6 +29,7 @@ import com.banking.dto.DepositRequest;
 import com.banking.dto.WithdrawRequest;
 import com.banking.dto.TransferRequest;
 import com.banking.dto.UpdateAccountBalanceRequest;
+import com.banking.dto.TransactionDTO;
 import com.banking.dto.UpdateCustomerRequest;
 import com.banking.exception.AccountNotEmptyException;
 import com.banking.exception.DuplicateCustomerException;
@@ -39,6 +40,8 @@ import com.banking.model.Account.AccountType;
 import com.banking.database.ConnectionProvider;
 import com.banking.model.Customer;
 import com.banking.model.SavingsAccount;
+import com.banking.model.Transaction;
+import com.banking.model.Transaction.TransactionType;
 import com.banking.repository.AccountRepository;
 import com.banking.repository.CustomerRepository;
 import com.banking.repository.TransactionRepository;
@@ -336,5 +339,25 @@ class DefaultBankServiceTest {
 
         // Construction must not open a connection.
         new DefaultBankService(provider);
+    }
+
+    // Transaction history
+    @Test
+    void listTransactions_delegatesAndMapsToDtosInOrder() throws InvalidAccountException {
+        when(transactions.findByAccountNumber(1234567890L)).thenReturn(List.of(
+            new Transaction(2L, 1L, TransactionType.WITHDRAW, new BigDecimal("5.00"), 22L, CREATED),
+            new Transaction(1L, 1L, TransactionType.DEPOSIT, new BigDecimal("10.00"), 11L, CREATED)));
+
+        assertEquals(List.of(
+            new TransactionDTO(TransactionType.WITHDRAW, new BigDecimal("5.00"), 22L, CREATED),
+            new TransactionDTO(TransactionType.DEPOSIT, new BigDecimal("10.00"), 11L, CREATED)),
+            ops.listTransactions(1234567890L));
+    }
+
+    @Test
+    void listTransactions_unknownAccount_propagatesInvalidAccount() throws InvalidAccountException {
+        when(transactions.findByAccountNumber(99L)).thenThrow(new InvalidAccountException("nope"));
+
+        assertThrows(InvalidAccountException.class, () -> ops.listTransactions(99L));
     }
 }

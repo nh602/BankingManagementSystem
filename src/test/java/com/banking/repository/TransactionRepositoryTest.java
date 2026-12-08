@@ -16,6 +16,8 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
+import java.util.List;
 import java.time.Instant;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +28,8 @@ import org.mockito.ArgumentCaptor;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.DataAccessException;
+import com.banking.model.Transaction;
+import com.banking.model.Transaction.TransactionType;
 import com.banking.support.JdbcMockTest;
 
 class TransactionRepositoryTest extends JdbcMockTest {
@@ -343,5 +347,49 @@ class TransactionRepositoryTest extends JdbcMockTest {
         when(rsFrom.next()).thenReturn(true);
         when(rsTo.next()).thenReturn(true);
         when(ps.executeQuery()).thenReturn(rsFrom, rsTo);
+    }
+
+    // findByAccountNumber
+
+    private void stubTransactionRow(long id, String type, String amount, long reference) throws SQLException {
+        when(rs.getLong("transaction_id")).thenReturn(id);
+        when(rs.getLong("account_id")).thenReturn(1L);
+        when(rs.getString("type")).thenReturn(type);
+        when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal(amount));
+        when(rs.getLong("transaction_reference")).thenReturn(reference);
+        when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(CREATED));
+    }
+
+    @Test
+    void findByAccountNumber_returnsEntriesForAccountNewestFirst() throws Exception {
+        // one account lookup row, then two ledger rows, then end of results
+        when(rs.next()).thenReturn(true, true, true, false);
+        stubAccountRow("CURRENT", 1L, FROM, 7L, "100.00", CREATED);
+        stubTransactionRow(5L, "DEPOSIT", "10.00", 99L);
+
+        List<Transaction> result = repo.findByAccountNumber(FROM);
+
+        verify(conn).prepareStatement(contains("ORDER BY created_at DESC, transaction_id DESC"));
+        verify(ps).setLong(1, 1L);
+        assertEquals(2, result.size());
+        assertEquals(new Transaction(5L, 1L, TransactionType.DEPOSIT, new BigDecimal("10.00"), 99L, CREATED),
+            result.get(0));
+    }
+
+    @Test
+    void findByAccountNumber_noEntries_returnsEmptyList() throws Exception {
+        when(rs.next()).thenReturn(true, false);
+        stubAccountRow("CURRENT", 1L, FROM, 7L, "100.00", CREATED);
+
+        assertTrue(repo.findByAccountNumber(FROM).isEmpty());
+    }
+
+    @Test
+    void findByAccountNumber_unknownAccount_throwsWithoutQueryingTransactions() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        assertThrows(InvalidAccountException.class, () -> repo.findByAccountNumber(FROM));
+
+        verify(conn, never()).prepareStatement(contains("account_transaction"));
     }
 }

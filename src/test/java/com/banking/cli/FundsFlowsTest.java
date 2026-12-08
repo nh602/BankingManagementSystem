@@ -5,11 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.Scanner;
 
 import org.junit.jupiter.api.AfterEach;
@@ -20,10 +23,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.banking.dto.DepositRequest;
+import com.banking.dto.TransactionDTO;
 import com.banking.dto.TransferRequest;
 import com.banking.dto.WithdrawRequest;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
+import com.banking.model.Transaction.TransactionType;
 import com.banking.service.BankService;
 
 @ExtendWith(MockitoExtension.class)
@@ -136,5 +141,41 @@ class FundsFlowsTest {
         verify(bank).deposit(new DepositRequest(1L, new BigDecimal("5")));
         assertTrue(out.toString().contains("Amount must be greater than zero."));
         assertTrue(out.toString().contains("Deposited 5 into account 1."));
+    }
+
+    @Test
+    void listTransactions_printsOneLinePerEntry() throws Exception {
+        script("1234567890\n");
+        when(bank.listTransactions(1234567890L)).thenReturn(List.of(
+            new TransactionDTO(TransactionType.WITHDRAW, new BigDecimal("5.00"), 22L, Instant.parse("2026-01-02T00:00:00Z")),
+            new TransactionDTO(TransactionType.DEPOSIT, new BigDecimal("10.00"), 11L, Instant.parse("2026-01-01T00:00:00Z"))));
+
+        flows.listTransactions();
+
+        String text = out.toString();
+        assertTrue(text.contains("Account number: "));
+        assertTrue(text.contains("2026-01-02T00:00:00Z WITHDRAW 5.00 ref 22"));
+        assertTrue(text.contains("2026-01-01T00:00:00Z DEPOSIT 10.00 ref 11"));
+        assertTrue(text.indexOf("WITHDRAW") < text.indexOf("DEPOSIT"));
+    }
+
+    @Test
+    void listTransactions_empty_printsNoTransactionsFound() throws Exception {
+        script("1234567890\n");
+        when(bank.listTransactions(1234567890L)).thenReturn(List.of());
+
+        flows.listTransactions();
+
+        assertTrue(out.toString().contains("No transactions found."));
+    }
+
+    @Test
+    void listTransactions_invalidAccount_reportsErrorAndContinues() throws Exception {
+        script("99\n");
+        when(bank.listTransactions(99L)).thenThrow(new InvalidAccountException("Failed to find account for number: 99"));
+
+        assertDoesNotThrow(() -> flows.listTransactions());
+
+        assertTrue(out.toString().contains("Error: Failed to find account for number: 99"));
     }
 }

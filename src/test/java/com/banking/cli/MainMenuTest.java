@@ -103,6 +103,13 @@ class MainMenuTest {
     }
 
     @Test
+    void runOnce_listTransactions_callsMatchingFlow() throws Exception {
+        assertTrue(runMenu("2\n4\n1234567890\n"));
+        verify(bank).listTransactions(1234567890L);
+        verifyNoMoreInteractions(bank);
+    }
+
+    @Test
     void runOnce_createCustomerEndToEnd_callsMatchingFlow() {
         assertTrue(runMenu("3\n1\nAda\nada@x.com\n555\n"));
         verify(bank).createCustomer(new CreateCustomerRequest("Ada", "ada@x.com", "555"));
@@ -145,7 +152,7 @@ class MainMenuTest {
 
     @Test
     void runOnce_fundsGoBack_returnsToTopMenu() {
-        assertTrue(runMenu("2\n4\n"));
+        assertTrue(runMenu("2\n5\n"));
         verifyNoInteractions(bank);
     }
 

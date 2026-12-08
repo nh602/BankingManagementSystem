@@ -3,6 +3,7 @@ package com.banking.repository;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,9 +11,11 @@ import org.slf4j.LoggerFactory;
 import com.banking.database.ConnectionProvider;
 import com.banking.database.DbTransaction;
 import com.banking.database.Jdbc;
+import com.banking.database.RowMappers;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account;
+import com.banking.model.Transaction;
 import com.banking.model.Transaction.TransactionType;
 
 /** Money movement: balance changes recorded in account_transaction, atomically. */
@@ -57,6 +60,14 @@ public class TransactionRepository {
         } catch (SQLException e) {
             throw Jdbc.translate(e, "Transfer failed");
         }
+    }
+
+    /** Returns the account's ledger entries, newest first; empty if it has none. */
+    public List<Transaction> findByAccountNumber(long accountNumber) throws InvalidAccountException {
+        Account account = new AccountRepository(connections).findByNumber(accountNumber);
+        return Jdbc.queryList(connections,
+            "SELECT * FROM account_transaction WHERE account_id = ? ORDER BY created_at DESC, transaction_id DESC",
+            ps -> ps.setLong(1, account.accountId()), RowMappers.TRANSACTION, "Transaction lookup failed");
     }
 
     @FunctionalInterface
