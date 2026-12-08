@@ -39,6 +39,9 @@ public interface BankService {
     public List<TransactionDTO> listTransactions(long accountNumber)
         throws InvalidAccountException;
 
+    /** @return every transaction in the database, newest first; empty if there are none */
+    public List<TransactionDTO> listAllTransactions();
+
     public BigDecimal getBalance(long accountNumber)
         throws InvalidAccountException;
 

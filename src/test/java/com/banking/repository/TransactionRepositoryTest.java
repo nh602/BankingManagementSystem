@@ -392,4 +392,27 @@ class TransactionRepositoryTest extends JdbcMockTest {
 
         verify(conn, never()).prepareStatement(contains("account_transaction"));
     }
+
+    // findAll
+
+    @Test
+    void findAll_returnsEveryEntryNewestFirst() throws Exception {
+        when(rs.next()).thenReturn(true, true, false);
+        stubTransactionRow(5L, "DEPOSIT", "10.00", 99L);
+
+        List<Transaction> result = repo.findAll();
+
+        verify(conn).prepareStatement(
+            "SELECT * FROM account_transaction ORDER BY created_at DESC, transaction_id DESC");
+        assertEquals(2, result.size());
+        assertEquals(new Transaction(5L, 1L, TransactionType.DEPOSIT, new BigDecimal("10.00"), 99L, CREATED),
+            result.get(0));
+    }
+
+    @Test
+    void findAll_noEntries_returnsEmptyList() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        assertTrue(repo.findAll().isEmpty());
+    }
 }

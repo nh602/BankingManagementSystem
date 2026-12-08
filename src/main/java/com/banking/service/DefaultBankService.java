@@ -98,6 +98,11 @@ public class DefaultBankService implements BankService {
     }
 
     @Override
+    public List<TransactionDTO> listAllTransactions() {
+        return transactions.findAll().stream().map(DtoMapper::toDTO).toList();
+    }
+
+    @Override
     public BigDecimal getBalance(long accountNumber) throws InvalidAccountException {
         return accounts.getBalance(accountNumber);
     }

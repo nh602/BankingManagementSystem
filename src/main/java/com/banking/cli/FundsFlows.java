@@ -38,16 +38,23 @@ public final class FundsFlows {
     public void listTransactions() {
         ErrorReporter.run(() -> {
             long number = ConsoleInput.getLongInput("Account number: ");
-            List<TransactionDTO> entries = bank.listTransactions(number);
-            if (entries.isEmpty()) {
-                System.out.println("No transactions found.");
-                return;
-            }
-            for (TransactionDTO t : entries) {
-                System.out.println(t.createdAt() + " " + t.transactionType() + " " + t.amount()
-                    + " ref " + t.transactionReference());
-            }
+            printTransactions(bank.listTransactions(number));
         });
+    }
+
+    public void listAllTransactions() {
+        ErrorReporter.run(() -> printTransactions(bank.listAllTransactions()));
+    }
+
+    private static void printTransactions(List<TransactionDTO> entries) {
+        if (entries.isEmpty()) {
+            System.out.println("No transactions found.");
+            return;
+        }
+        for (TransactionDTO t : entries) {
+            System.out.println(t.createdAt() + " " + t.transactionType() + " " + t.amount()
+                + " ref " + t.transactionReference());
+        }
     }
 
     public void transfer() {

@@ -110,6 +110,13 @@ class MainMenuTest {
     }
 
     @Test
+    void runOnce_listAllTransactions_callsMatchingFlow() {
+        assertTrue(runMenu("2\n5\n"));
+        verify(bank).listAllTransactions();
+        verifyNoMoreInteractions(bank);
+    }
+
+    @Test
     void runOnce_createCustomerEndToEnd_callsMatchingFlow() {
         assertTrue(runMenu("3\n1\nAda\nada@x.com\n555\n"));
         verify(bank).createCustomer(new CreateCustomerRequest("Ada", "ada@x.com", "555"));
@@ -159,7 +166,7 @@ class MainMenuTest {
 
     @Test
     void runOnce_fundsGoBack_returnsToTopMenu() {
-        assertTrue(runMenu("2\n5\n"));
+        assertTrue(runMenu("2\n6\n"));
         verifyNoInteractions(bank);
     }
 

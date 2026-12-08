@@ -178,4 +178,27 @@ class FundsFlowsTest {
 
         assertTrue(out.toString().contains("Error: Failed to find account for number: 99"));
     }
+
+    @Test
+    void listAllTransactions_printsOneLinePerEntryWithoutPrompting() {
+        when(bank.listAllTransactions()).thenReturn(List.of(
+            new TransactionDTO(TransactionType.WITHDRAW, new BigDecimal("5.00"), 22L, Instant.parse("2026-01-02T00:00:00Z")),
+            new TransactionDTO(TransactionType.DEPOSIT, new BigDecimal("10.00"), 11L, Instant.parse("2026-01-01T00:00:00Z"))));
+
+        flows.listAllTransactions();
+
+        String text = out.toString();
+        assertTrue(text.contains("2026-01-02T00:00:00Z WITHDRAW 5.00 ref 22"));
+        assertTrue(text.contains("2026-01-01T00:00:00Z DEPOSIT 10.00 ref 11"));
+        assertTrue(!text.contains("Account number"));
+    }
+
+    @Test
+    void listAllTransactions_empty_printsNoTransactionsFound() {
+        when(bank.listAllTransactions()).thenReturn(List.of());
+
+        flows.listAllTransactions();
+
+        assertTrue(out.toString().contains("No transactions found."));
+    }
 }

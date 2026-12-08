@@ -70,6 +70,13 @@ public class TransactionRepository {
             ps -> ps.setLong(1, account.accountId()), RowMappers.TRANSACTION, "Transaction lookup failed");
     }
 
+    /** Returns every ledger entry in the database, newest first; empty if there are none. */
+    public List<Transaction> findAll() {
+        return Jdbc.queryList(connections,
+            "SELECT * FROM account_transaction ORDER BY created_at DESC, transaction_id DESC",
+            RowMappers.TRANSACTION, "Transaction lookup failed");
+    }
+
     @FunctionalInterface
     private interface BalanceChange<E extends Exception> {
         Account apply(Account account) throws E;

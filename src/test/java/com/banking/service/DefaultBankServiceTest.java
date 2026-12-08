@@ -376,4 +376,23 @@ class DefaultBankServiceTest {
 
         assertThrows(InvalidAccountException.class, () -> ops.listTransactions(99L));
     }
+
+    @Test
+    void listAllTransactions_mapsEveryEntryToDtoInOrder() {
+        when(transactions.findAll()).thenReturn(List.of(
+            new Transaction(2L, 1L, TransactionType.WITHDRAW, new BigDecimal("5.00"), 22L, CREATED),
+            new Transaction(1L, 2L, TransactionType.DEPOSIT, new BigDecimal("10.00"), 11L, CREATED)));
+
+        assertEquals(List.of(
+            new TransactionDTO(TransactionType.WITHDRAW, new BigDecimal("5.00"), 22L, CREATED),
+            new TransactionDTO(TransactionType.DEPOSIT, new BigDecimal("10.00"), 11L, CREATED)),
+            ops.listAllTransactions());
+    }
+
+    @Test
+    void listAllTransactions_none_returnsEmptyList() {
+        when(transactions.findAll()).thenReturn(List.of());
+
+        assertEquals(List.of(), ops.listAllTransactions());
+    }
 }
