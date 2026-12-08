@@ -10,6 +10,10 @@ final class CustomerFieldRules {
     private CustomerFieldRules() {
     }
 
+    static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
     static void validate(String name, String email, String phone) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Customer name is required.");

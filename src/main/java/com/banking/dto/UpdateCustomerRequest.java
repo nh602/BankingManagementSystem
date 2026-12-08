@@ -4,5 +4,7 @@ package com.banking.dto;
 public record UpdateCustomerRequest(long customerId, String name, String email, String phone) {
     public UpdateCustomerRequest {
         CustomerFieldRules.validate(name, email, phone);
+        email = CustomerFieldRules.blankToNull(email);
+        phone = CustomerFieldRules.blankToNull(phone);
     }
 }

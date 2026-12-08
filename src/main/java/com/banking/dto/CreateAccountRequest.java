@@ -13,5 +13,6 @@ public record CreateAccountRequest(long customerId, Account.AccountType accountT
         if (initialDeposit == null || initialDeposit.signum() < 0) {
             throw new IllegalArgumentException("Initial deposit must be zero or more.");
         }
+        AmountRules.requireMoneyFormat(initialDeposit);
     }
 }
