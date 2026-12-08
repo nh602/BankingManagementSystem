@@ -1,0 +1,49 @@
+package com.banking.cli;
+
+import java.math.BigDecimal;
+
+import com.banking.dto.CreateAccountRequest;
+import com.banking.dto.UpdateAccountBalanceRequest;
+import com.banking.model.Account;
+import com.banking.service.BankService;
+
+/** Console prompts and output for account operations. */
+public final class AccountFlows {
+    private final BankService bank;
+
+    public AccountFlows(BankService bank) {
+        this.bank = bank;
+    }
+
+    public void create() {
+        ErrorReporter.run(() -> {
+            long customerId = ConsoleInput.getLongInput("Customer ID: ");
+            Account.AccountType type = ConsoleInput.getEnumInput("Account type? ", Account.AccountType.class);
+            BigDecimal deposit = ConsoleInput.getNonNegativeMoneyInput("Initial deposit: ");
+            System.out.println("Created: " + bank.createAccount(new CreateAccountRequest(customerId, type, deposit)));
+        });
+    }
+
+    public void read() {
+        ErrorReporter.run(() -> {
+            long accountNumber = ConsoleInput.getLongInput("Account number: ");
+            System.out.println(bank.getAccountDetails(accountNumber));
+        });
+    }
+
+    public void update() {
+        ErrorReporter.run(() -> {
+            long accountNumber = ConsoleInput.getLongInput("Account number: ");
+            BigDecimal balance = ConsoleInput.getNonNegativeMoneyInput("New balance: ");
+            System.out.println("Updated: " + bank.updateAccount(new UpdateAccountBalanceRequest(accountNumber, balance)));
+        });
+    }
+
+    public void delete() {
+        ErrorReporter.run(() -> {
+            long accountNumber = ConsoleInput.getLongInput("Account number: ");
+            bank.deleteAccount(accountNumber);
+            System.out.println("Deleted account " + accountNumber + ".");
+        });
+    }
+}
