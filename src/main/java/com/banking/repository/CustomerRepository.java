@@ -7,7 +7,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 import java.util.List;
-import java.util.ArrayList;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +15,8 @@ import com.banking.database.ConnectionProvider;
 import com.banking.database.Jdbc;
 import com.banking.database.RowMappers;
 import com.banking.exception.DuplicateCustomerException;
+import com.banking.exception.DataAccessException;
+import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Customer;
 
 /** JDBC access to the customer table. */
@@ -38,7 +39,7 @@ public class CustomerRepository {
             ps.setString(3, phone);
 
             if (ps.executeUpdate() < 1) {
-                return null;
+                throw new DataAccessException("Create customer failed: no row was inserted");
             }
 
             try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -47,6 +48,7 @@ public class CustomerRepository {
                     log.info("Created customer {}", id);
                     return findById(id);
                 }
+                throw new DataAccessException("Create customer failed: no generated key returned");
             }
         } catch (SQLException e) {
             if (Jdbc.isDuplicateKey(e)) {
@@ -56,8 +58,6 @@ public class CustomerRepository {
             }
             throw Jdbc.translate(e, "Create customer failed");
         }
-
-        return null;
     }
 
     public void delete(long customerId) {
@@ -76,7 +76,11 @@ public class CustomerRepository {
     public Customer findById(long customerId) {
         final String sql = "SELECT * FROM customer WHERE customer_id = ?";
 
-        return Jdbc.queryOne(connections, sql, ps -> ps.setLong(1, customerId), RowMappers.CUSTOMER,
+        Customer customer = Jdbc.queryOne(connections, sql, ps -> ps.setLong(1, customerId), RowMappers.CUSTOMER,
             "Customer lookup failed");
+        if (customer == null) {
+            throw InvalidCustomerException.noSuchCustomer(customerId);
+        }
+        return customer;
     }
 }

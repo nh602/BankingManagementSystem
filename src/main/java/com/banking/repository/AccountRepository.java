@@ -69,7 +69,7 @@ public class AccountRepository {
             }
             if (Jdbc.isForeignKeyViolation(e)) {
                 log.warn("Create account rejected: no customer with id {}", customerId);
-                throw new InvalidCustomerException("No customer exists with id %d.".formatted(customerId), e);
+                throw InvalidCustomerException.noSuchCustomer(customerId, e);
             }
             throw Jdbc.translate(e, "Create account failed");
         }

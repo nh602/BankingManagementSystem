@@ -1,7 +1,6 @@
 package com.banking.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -15,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.banking.exception.DuplicateCustomerException;
+import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Customer;
 import com.banking.exception.DataAccessException;
 import com.banking.support.JdbcMockTest;
@@ -71,22 +71,27 @@ class CustomerRepositoryTest extends JdbcMockTest {
         assertEquals("Create customer failed: db says no", e.getMessage());
     }
 
-    /** Documents current behavior: no row inserted yields null (callers must null-check). */
     @Test
-    void create_noRowInserted_returnsNull() throws Exception {
+    void create_noRowInserted_throwsDataAccessException() throws Exception {
         when(ps.executeUpdate()).thenReturn(0);
 
-        assertNull(repo.create("Ada", null, null));
+        DataAccessException e = assertThrows(DataAccessException.class,
+            () -> repo.create("Ada", null, null));
+
+        assertEquals("Create customer failed: no row was inserted", e.getMessage());
     }
 
     @Test
-    void create_noGeneratedKey_returnsNull() throws Exception {
+    void create_noGeneratedKey_throwsDataAccessException() throws Exception {
         ResultSet keys = mock(ResultSet.class);
         when(ps.executeUpdate()).thenReturn(1);
         when(ps.getGeneratedKeys()).thenReturn(keys);
         when(keys.next()).thenReturn(false);
 
-        assertNull(repo.create("Ada", null, null));
+        DataAccessException e = assertThrows(DataAccessException.class,
+            () -> repo.create("Ada", null, null));
+
+        assertEquals("Create customer failed: no generated key returned", e.getMessage());
     }
 
     // findById / findAll
@@ -101,10 +106,13 @@ class CustomerRepositoryTest extends JdbcMockTest {
     }
 
     @Test
-    void findById_missing_returnsNull() throws Exception {
+    void findById_missing_throwsInvalidCustomerNamingTheId() throws Exception {
         when(rs.next()).thenReturn(false);
 
-        assertNull(repo.findById(5L));
+        InvalidCustomerException e = assertThrows(InvalidCustomerException.class,
+            () -> repo.findById(5L));
+
+        assertEquals("No customer exists with id 5.", e.getMessage());
     }
 
     @Test
