@@ -39,12 +39,12 @@ import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.DuplicateCustomerException;
 import com.banking.model.Account.AccountType;
-import com.banking.utility.InputUtility;
+import com.banking.cli.ConsoleInput;
 
 /**
  * Tests the REPL/dispatch logic in Main against a mocked BankService.
  * Needs Main to accept a BankService (instead of the static `bo` field set to null)
- * and InputUtility to be able to read scripted input.
+ * and ConsoleInput to be able to read scripted input.
  */
 @ExtendWith(MockitoExtension.class)
 class MainTest {
@@ -63,11 +63,11 @@ class MainTest {
     @AfterEach
     void restore() {
         System.setOut(originalOut);
-        InputUtility.setScanner(new Scanner(System.in));
+        ConsoleInput.setScanner(new Scanner(System.in));
     }
 
     private static void script(String input) {
-        InputUtility.setScanner(new Scanner(input));
+        ConsoleInput.setScanner(new Scanner(input));
     }
 
     @Test

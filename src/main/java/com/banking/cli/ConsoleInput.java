@@ -1,10 +1,13 @@
-package com.banking.utility;
+package com.banking.cli;
 
 import java.math.BigDecimal;
 
 import java.util.Scanner;
 
-public class InputUtility {
+public final class ConsoleInput {
+    private ConsoleInput() {
+    }
+
     private static Scanner scanner = new Scanner(System.in);
 
     /** Replace the input source (used by tests to script input). */

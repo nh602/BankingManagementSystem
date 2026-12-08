@@ -9,7 +9,7 @@ import com.banking.dto.*;
 import com.banking.exception.DataAccessException;
 import com.banking.model.Account;
 import com.banking.service.DefaultBankService;
-import com.banking.utility.*;
+import com.banking.cli.ConsoleInput;
 
 public class Main {
     static BankService bo = null;
@@ -39,7 +39,7 @@ public class Main {
             System.out.println("4. DELETE Account");
             System.out.println("5. Go back");
 
-            int option = InputUtility.getIntInput("? ");
+            int option = ConsoleInput.getIntInput("? ");
             switch (option) {
                 case 1:
                     out = BANK_OP.CREATE_ACCOUNT;
@@ -72,7 +72,7 @@ public class Main {
             System.out.println("3. DEPOSIT Funds");
             System.out.println("4. Go back");
 
-            int option = InputUtility.getIntInput("? ");
+            int option = ConsoleInput.getIntInput("? ");
             switch (option) {
                 case 1:
                     out = BANK_OP.TRANSFER_FUNDS;
@@ -104,7 +104,7 @@ public class Main {
             System.out.println("5. LIST Customers");
             System.out.println("6. Go back");
 
-            int option = InputUtility.getIntInput("? ");
+            int option = ConsoleInput.getIntInput("? ");
             switch (option) {
                 case 1:
                     out = BANK_OP.CREATE_CUSTOMER;
@@ -139,7 +139,7 @@ public class Main {
             System.out.println("2. Manage Funds");
             System.out.println("3. Customer Ops");
 
-            int op1 = InputUtility.getIntInput("? ");
+            int op1 = ConsoleInput.getIntInput("? ");
             switch(op1) {
                 case 1:
                     // handle bank account CRUD operations
@@ -169,9 +169,9 @@ public class Main {
 
     /** Collects createAccount's fields (customer id, type, initial deposit) and calls the bank. */
     private static void createAccountFlow(BankService bank) {
-        long customerId = InputUtility.getLongInput("Customer ID: ");
-        Account.AccountType type = InputUtility.getEnumInput("Account type? ", Account.AccountType.class);
-        BigDecimal initialDeposit = InputUtility.getNonNegativeMoneyInput("Initial deposit: ");
+        long customerId = ConsoleInput.getLongInput("Customer ID: ");
+        Account.AccountType type = ConsoleInput.getEnumInput("Account type? ", Account.AccountType.class);
+        BigDecimal initialDeposit = ConsoleInput.getNonNegativeMoneyInput("Initial deposit: ");
 
         try {
             AccountDTO created = bank.createAccount(new CreateAccountRequest(customerId, type, initialDeposit));
@@ -187,9 +187,9 @@ public class Main {
 
     /** Collects createCustomer's fields (String name, String email, String phone) and calls the bank */
     private static void createCustomerFlow(BankService bank) {
-        String name = InputUtility.getInput("Customer Name: ");
-        String email = InputUtility.getInput("Customer Email: ");
-        String phone = InputUtility.getInput("Customer Phone: ");
+        String name = ConsoleInput.getInput("Customer Name: ");
+        String email = ConsoleInput.getInput("Customer Email: ");
+        String phone = ConsoleInput.getInput("Customer Phone: ");
 
         try {
             CustomerDTO created = bank.createCustomer(new CreateCustomerRequest(name, email, phone));
@@ -221,7 +221,7 @@ public class Main {
     /** Prompts for the chosen operation's arguments and calls the bank. */
     static void dispatch(BANK_OP op, BankService bank) {
         System.out.println("\n" + op.name());
-        // TODO: for each op, prompt via InputUtility, call bank, and catch
+        // TODO: for each op, prompt via ConsoleInput, call bank, and catch
         //       InsufficientBalanceException / InvalidAccountException to report the error.
         switch (op) {
             case CREATE_ACCOUNT:
