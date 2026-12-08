@@ -28,6 +28,7 @@ public abstract class JdbcMockTest {
 
     protected static final int MYSQL_DUPLICATE_KEY = 1062;
     protected static final int MYSQL_FOREIGN_KEY_FAIL = 1452;
+    protected static final int MYSQL_REFERENCED_ROW = 1451;
 
     @Mock protected Connection conn;
     @Mock protected PreparedStatement ps;
