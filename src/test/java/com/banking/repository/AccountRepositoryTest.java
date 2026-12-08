@@ -1,5 +1,6 @@
 package com.banking.repository;
 
+import static org.mockito.ArgumentMatchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -202,7 +203,7 @@ class AccountRepositoryTest extends JdbcMockTest {
         assertThrows(DataAccessException.class, () -> repo.updateBalance(1L, BigDecimal.ONE));
     }
 
-    // getBalance  (currently a stub that always returns ZERO)
+    // getBalance
 
     @Test
     void getBalance_existing_returnsBalanceFromDatabase() throws Exception {
@@ -217,5 +218,42 @@ class AccountRepositoryTest extends JdbcMockTest {
         when(rs.next()).thenReturn(false);
 
         assertThrows(InvalidAccountException.class, () -> repo.getBalance(99L));
+    }
+
+    @Test
+    void lockByNumber_issuesSelectForUpdateOnGivenConnectionAndLeavesItOpen() throws Exception {
+        long number = 1_234_567_890L;
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, number, 7L, "150.00", CREATED);
+
+        Account account = AccountRepository.lockByNumber(conn, number);
+
+        verify(conn).prepareStatement(contains("FOR UPDATE"));
+        verify(ps).setLong(1, number);
+        assertInstanceOf(SavingsAccount.class, account);
+        assertEquals(1L, account.accountId());
+        verify(conn, never()).close();
+    }
+
+    @Test
+    void lockByNumber_unknownAccount_throwsInvalidAccount() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        InvalidAccountException e = assertThrows(InvalidAccountException.class,
+            () -> AccountRepository.lockByNumber(conn, 99L));
+
+        assertEquals("Failed to find account for number: 99", e.getMessage());
+    }
+
+    @Test
+    void saveBalance_updatesBalanceByAccountId() throws Exception {
+        Account account = new SavingsAccount(5L, 1_234_567_890L, 7L, new BigDecimal("42.00"), CREATED);
+
+        AccountRepository.saveBalance(conn, account);
+
+        verify(conn).prepareStatement("UPDATE account SET balance = ? WHERE account_id = ?");
+        verify(ps).setBigDecimal(1, new BigDecimal("42.00"));
+        verify(ps).setLong(2, 5L);
+        verify(conn, never()).close();
     }
 }

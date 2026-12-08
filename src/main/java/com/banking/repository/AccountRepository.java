@@ -55,13 +55,13 @@ public class AccountRepository {
         final String sql =
             "INSERT INTO account (account_number, customer_id, account_type, balance) VALUES (?, ?, ?, ?)";
 
-        try (Connection conn = connections.getConnection();
-            PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, accountNumber);
-            ps.setLong(2, customerId);
-            ps.setString(3, accountType.name());
-            ps.setBigDecimal(4, initialDeposit);
-            return ps.executeUpdate() >= 1;
+        try {
+            return Jdbc.executeUpdate(connections, sql, ps -> {
+                ps.setLong(1, accountNumber);
+                ps.setLong(2, customerId);
+                ps.setString(3, accountType.name());
+                ps.setBigDecimal(4, initialDeposit);
+            }) >= 1;
         } catch (SQLException e) {
             if (Jdbc.isDuplicateKey(e)) {
                 log.debug("Account number {} already in use, retrying", accountNumber);
@@ -110,7 +110,26 @@ public class AccountRepository {
     }
 
     public BigDecimal getBalance(long accountNumber) throws InvalidAccountException {
-        return BigDecimal.ZERO;
+        return findByNumber(accountNumber).balance();
+    }
+
+    /** Locks an account row without closing the caller-owned connection. */
+    static Account lockByNumber(Connection conn, long accountNumber)
+            throws SQLException, InvalidAccountException {
+        final String sql = "SELECT * FROM account WHERE account_number = ? FOR UPDATE";
+        Account account = Jdbc.queryOne(conn, sql, ps -> ps.setLong(1, accountNumber), RowMappers.ACCOUNT);
+        if (account == null) {
+            throw new InvalidAccountException(ACCOUNT_NOT_FOUND.formatted(accountNumber));
+        }
+        return account;
+    }
+
+    /** Persists a balance without closing the caller-owned connection. */
+    static void saveBalance(Connection conn, Account account) throws SQLException {
+        Jdbc.executeUpdate(conn, "UPDATE account SET balance = ? WHERE account_id = ?", ps -> {
+            ps.setBigDecimal(1, account.balance());
+            ps.setLong(2, account.accountId());
+        });
     }
 
     /**
