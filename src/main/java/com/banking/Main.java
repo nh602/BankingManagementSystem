@@ -1,16 +1,13 @@
 package com.banking;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 
 import com.banking.model.*;
+import com.banking.operations.BankingOperations;
 import com.banking.utility.*;
 
 public class Main {
-    // Arraylist
-    ArrayList<Account> accounts = new ArrayList<>();
-    ArrayList<Transaction> transactions = new ArrayList<>();
-    ArrayList<Customer> customers = new ArrayList<>();
-
     static BankOperations bo = null;
 
     enum BANK_OP {
@@ -136,7 +133,7 @@ public class Main {
         do {
             System.out.println("1. Account Ops");
             System.out.println("2. Manage Funds");
-            System.out.println("3. Customedr Ops");
+            System.out.println("3. Customer Ops");
 
             int op1 = InputUtility.getIntInput("? ");
             switch(op1) {
@@ -160,12 +157,93 @@ public class Main {
         return out;
     }
 
-    public static void main(String[] args) {
-        while(true){
-            // Deduce banking operation without resolving
-            BANK_OP op = replHelper();
+    /** One REPL iteration: choose an operation, then run it against the given bank. */
+    static void runOnce(BankOperations bank) {
+        BANK_OP op = replHelper();
+        dispatch(op, bank);
+    }
 
-            System.out.println("\n" + op.name());
+    /** Collects createAccount's fields (customer id, type, initial deposit) and calls the bank. */
+    private static void createAccountFlow(BankOperations bank) {
+        long customerId = InputUtility.getLongInput("Customer ID: ");
+        Account.AccountType type = InputUtility.getEnumInput("Account type? ", Account.AccountType.class);
+        BigDecimal initialDeposit = InputUtility.getNonNegativeMoneyInput("Initial deposit: ");
+
+        try {
+            Account created = bank.createAccount(customerId, type, initialDeposit);
+            if (created == null) {
+                System.out.println("Account was not created.");
+            } else {
+                System.out.println("Created: " + created);
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            System.out.println("Error creating account: " + describe(e));
+        }
+    }
+
+    /** Collects createCustomer's fields (String name, String email, String phone) and calls the bank */
+    private static void createCustomerFlow(BankOperations bank) {
+        String name = InputUtility.getInput("Customer Name: ");
+        String email = InputUtility.getInput("Customer Email: ");
+        String phone = InputUtility.getInput("Customer Phone: ");
+
+        try {
+            Customer created = bank.createCustomer(name, email, phone);
+            if(created == null) {
+                System.out.println("Customer was not created.");
+            } else {
+                System.out.println("Created: " + created);
+            }
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            System.out.println("Failed to create customer: " + describe(e));
+        }
+    }
+
+    /** Collects the customer ID to lookup */
+
+    /** Message for the user: the exception's message plus the underlying cause, if it adds anything. */
+    static String describe(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        String message = e.getMessage();
+        if (root != e && root.getMessage() != null && (message == null || !message.contains(root.getMessage()))) {
+            return message + " (cause: " + root.getMessage() + ")";
+        }
+        return message;
+    }
+
+    /** Prompts for the chosen operation's arguments and calls the bank. */
+    static void dispatch(BANK_OP op, BankOperations bank) {
+        System.out.println("\n" + op.name());
+        // TODO: for each op, prompt via InputUtility, call bank, and catch
+        //       InsufficientBalanceException / InvalidAccountException to report the error.
+        switch (op) {
+            case CREATE_ACCOUNT:
+                createAccountFlow(bank);
+                break;
+            case UPDATE_ACCOUNT:
+            case READ_ACCOUNT:
+            case DELETE_ACCOUNT:
+            case TRANSFER_FUNDS:
+            case WITHDRAW_FUNDS:
+            case DEPOSIT_FUNDS:
+            case CREATE_CUSTOMER:
+                createCustomerFlow(bank);
+                break;
+            case UPDATE_CUSTOMER:
+            case READ_CUSTOMER:
+            case DELETE_CUSTOMER:
+            case LIST_CUSTOMERS:   // no matching BankOperations method yet
+                break;
+        }
+    }
+
+    public static void main(String[] args) {
+        bo = new BankingOperations();
+        while(true){
+            runOnce(bo);
         }
     }
 }
