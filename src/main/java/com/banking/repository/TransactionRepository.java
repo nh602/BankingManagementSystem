@@ -26,12 +26,8 @@ public class TransactionRepository {
     }
 
     public void deposit(long accountNumber, BigDecimal amount) throws InvalidAccountException {
-        try {
-            changeBalance(accountNumber, amount, account -> account.deposit(amount),
-                TransactionType.DEPOSIT, "Deposit failed");
-        } catch (InsufficientBalanceException e) {
-            throw new IllegalStateException("Deposit unexpectedly rejected for insufficient balance", e);
-        }
+        changeBalance(accountNumber, amount, account -> account.deposit(amount),
+            TransactionType.DEPOSIT, "Deposit failed");
     }
 
     public void withdraw(long accountNumber, BigDecimal amount)
@@ -64,14 +60,14 @@ public class TransactionRepository {
     }
 
     @FunctionalInterface
-    private interface BalanceChange {
-        Account apply(Account account) throws InsufficientBalanceException;
+    private interface BalanceChange<E extends Exception> {
+        Account apply(Account account) throws E;
     }
 
     /** Locks, changes and persists an account balance together with its ledger entry. */
-    private void changeBalance(long accountNumber, BigDecimal amount, BalanceChange change,
+    private <E extends Exception> void changeBalance(long accountNumber, BigDecimal amount, BalanceChange<E> change,
             TransactionType type, String failureContext)
-            throws InsufficientBalanceException, InvalidAccountException {
+            throws E, InvalidAccountException {
         try (DbTransaction transaction = DbTransaction.begin(connections)) {
             Connection conn = transaction.connection();
             Account account = AccountRepository.lockByNumber(conn, accountNumber);

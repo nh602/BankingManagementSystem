@@ -1,0 +1,4 @@
+# Copy to db.properties (git-ignored) and fill in real credentials.
+db.url=jdbc:mysql://localhost:3306/banking
+db.user=your_user
+db.password=your_password
