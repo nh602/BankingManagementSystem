@@ -2,16 +2,16 @@ package com.banking.repository;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.banking.database.Binder;
 import com.banking.database.ConnectionProvider;
+import com.banking.database.DbTransaction;
 import com.banking.database.Jdbc;
 import com.banking.database.RowMappers;
+import com.banking.exception.AccountNotEmptyException;
 import com.banking.exception.DataAccessException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.InvalidCustomerException;
@@ -76,25 +76,36 @@ public class AccountRepository {
     }
 
     public void delete(long accountNumber) throws InvalidAccountException {
-        try (Connection conn = connections.getConnection()) {
-            executeForAccount(conn, "DELETE FROM account WHERE account_number = ?", accountNumber,
+        Account account = findByNumber(accountNumber);
+        if (account.balance().signum() > 0) {
+            throw new AccountNotEmptyException(
+                "Account %d still has a balance of %s; withdraw or transfer it first."
+                    .formatted(accountNumber, account.balance()));
+        }
+
+        try {
+            Jdbc.executeUpdate(connections, "DELETE FROM account WHERE account_number = ?",
                 ps -> ps.setLong(1, accountNumber));
         } catch (SQLException e) {
+            if (Jdbc.isReferencedRowViolation(e)) {
+                AccountNotEmptyException failure = new AccountNotEmptyException(
+                    "Account %d has transaction history and cannot be deleted.".formatted(accountNumber));
+                failure.initCause(e);
+                throw failure;
+            }
             throw Jdbc.translate(e, "Delete account failed");
         }
     }
 
     public Account updateBalance(long accountNumber, BigDecimal newBalance) throws InvalidAccountException {
-        try (Connection conn = connections.getConnection()) {
-            executeForAccount(conn, "UPDATE account SET balance = ? WHERE account_number = ?", accountNumber, ps -> {
-                ps.setBigDecimal(1, newBalance);
-                ps.setLong(2, accountNumber);
-            });
+        try (DbTransaction tx = DbTransaction.begin(connections)) {
+            Account account = lockByNumber(tx.connection(), accountNumber).overrideBalance(newBalance);
+            saveBalance(tx.connection(), account);
+            tx.commit();
+            return account;
         } catch (SQLException e) {
             throw Jdbc.translate(e, "Update account failed");
         }
-
-        return findByNumber(accountNumber);
     }
 
     public Account findByNumber(long accountNumber) throws InvalidAccountException {
@@ -132,17 +143,4 @@ public class AccountRepository {
         });
     }
 
-    /**
-     * Runs a single-account write on the given connection (which stays open and
-     * keeps its transaction state); throws if no account row matched.
-     */
-    static void executeForAccount(Connection conn, String sql, long accountNumber, Binder binder)
-            throws SQLException, InvalidAccountException {
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            binder.bind(ps);
-            if (ps.executeUpdate() < 1) {
-                throw new InvalidAccountException(ACCOUNT_NOT_FOUND.formatted(accountNumber));
-            }
-        }
-    }
 }

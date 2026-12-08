@@ -1,6 +1,7 @@
 package com.banking.repository;
 
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.banking.exception.AccountNotEmptyException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Account;
@@ -145,62 +147,132 @@ class AccountRepositoryTest extends JdbcMockTest {
     // delete
 
     @Test
-    void delete_existing_issuesDeleteForThatNumber() throws Exception {
+    void delete_emptyAccount_issuesDelete() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "0.00", CREATED);
         when(ps.executeUpdate()).thenReturn(1);
 
         repo.delete(1_234_567_890L);
 
         verify(conn).prepareStatement("DELETE FROM account WHERE account_number = ?");
-        verify(ps).setLong(1, 1_234_567_890L);
-        verify(conn).close();
+        verify(ps, times(2)).setLong(1, 1_234_567_890L);
+        verify(conn, times(2)).close();
     }
 
     @Test
     void delete_unknownAccount_throwsInvalidAccount() throws Exception {
-        when(ps.executeUpdate()).thenReturn(0);
+        when(rs.next()).thenReturn(false);
 
-        assertThrows(InvalidAccountException.class, () -> repo.delete(99L));
+        InvalidAccountException e = assertThrows(InvalidAccountException.class, () -> repo.delete(99L));
+
+        assertEquals("Failed to find account for number: 99", e.getMessage());
+        verify(conn, never()).prepareStatement(startsWith("DELETE"));
     }
 
     @Test
-    void delete_sqlError_isWrapped() throws Exception {
+    void delete_accountWithBalance_throwsAccountNotEmptyAndNeverDeletes() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "5.00", CREATED);
+
+        AccountNotEmptyException e = assertThrows(AccountNotEmptyException.class,
+            () -> repo.delete(1_234_567_890L));
+
+        assertEquals("Account 1234567890 still has a balance of 5.00; withdraw or transfer it first.",
+            e.getMessage());
+        verify(conn, never()).prepareStatement(startsWith("DELETE"));
+        verify(ps, never()).executeUpdate();
+    }
+
+    @Test
+    void delete_accountWithHistory_foreignKeyViolation_throwsAccountNotEmpty() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "0.00", CREATED);
+        when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_REFERENCED_ROW));
+
+        AccountNotEmptyException e = assertThrows(AccountNotEmptyException.class,
+            () -> repo.delete(1_234_567_890L));
+
+        assertEquals("Account 1234567890 has transaction history and cannot be deleted.", e.getMessage());
+    }
+
+    @Test
+    void delete_otherSqlError_isWrappedAsDataAccessException() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1L, 7L, "0.00", CREATED);
         SQLException boom = sqlError(1);
         when(ps.executeUpdate()).thenThrow(boom);
 
         DataAccessException e = assertThrows(DataAccessException.class, () -> repo.delete(1L));
 
         assertSame(boom, e.getCause());
+        assertEquals("Delete account failed: db says no", e.getMessage());
     }
 
     // updateBalance
 
     @Test
-    void updateBalance_existing_writesBalanceAndReturnsReloadedAccount() throws Exception {
-        when(ps.executeUpdate()).thenReturn(1);
-        when(rs.next()).thenReturn(true);
-        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "500.00", CREATED);
+    void updateBalance_locksOverridesAndSaves_returnsUpdatedAccount() throws Exception {
+        when(rs.next()).thenReturn(true, false);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "100.00", CREATED);
 
         Account a = repo.updateBalance(1_234_567_890L, new BigDecimal("500.00"));
 
+        verify(conn).prepareStatement("SELECT * FROM account WHERE account_number = ? FOR UPDATE");
+        verify(conn).prepareStatement("UPDATE account SET balance = ? WHERE account_id = ?");
         verify(ps).setBigDecimal(1, new BigDecimal("500.00"));
-        verify(ps).setLong(2, 1_234_567_890L);
+        verify(ps).setLong(2, 1L);
         assertEquals(new BigDecimal("500.00"), a.balance());
+        assertEquals(1L, a.accountId());
+        assertEquals(1_234_567_890L, a.accountNumber());
+        verify(ps).executeQuery();
+        verify(conn).commit();
+        verify(conn, never()).rollback();
+        verify(conn, never()).prepareStatement(contains("INSERT INTO account_transaction"));
     }
 
     @Test
-    void updateBalance_unknownAccount_throwsAndDoesNotReload() throws Exception {
-        when(ps.executeUpdate()).thenReturn(0);
+    void updateBalance_unknownAccount_throwsInvalidAccountAndRollsBack() throws Exception {
+        when(rs.next()).thenReturn(false);
 
-        assertThrows(InvalidAccountException.class, () -> repo.updateBalance(99L, BigDecimal.ONE));
+        InvalidAccountException e = assertThrows(InvalidAccountException.class,
+            () -> repo.updateBalance(99L, BigDecimal.ONE));
 
-        verify(ps, never()).executeQuery();
+        assertEquals("Failed to find account for number: 99", e.getMessage());
+        verify(ps).executeQuery();
+        verify(conn, never()).prepareStatement(startsWith("UPDATE"));
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     @Test
-    void updateBalance_sqlError_isWrapped() throws Exception {
-        when(ps.executeUpdate()).thenThrow(sqlError(1));
+    void updateBalance_savingsBelowMinimum_throwsIllegalArgumentAndSavesNothing() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "150.00", CREATED);
 
-        assertThrows(DataAccessException.class, () -> repo.updateBalance(1L, BigDecimal.ONE));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+            () -> repo.updateBalance(1_234_567_890L, new BigDecimal("99")));
+
+        assertEquals("Balance must be at least 100 for a SAVINGS account.", e.getMessage());
+        verify(conn, never()).prepareStatement(startsWith("UPDATE"));
+        verify(ps, never()).executeUpdate();
+        verify(conn).rollback();
+        verify(conn, never()).commit();
+    }
+
+    @Test
+    void updateBalance_sqlError_isWrappedAsDataAccessException() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1L, 7L, "0.00", CREATED);
+        SQLException boom = sqlError(1);
+        when(ps.executeUpdate()).thenThrow(boom);
+
+        DataAccessException e = assertThrows(DataAccessException.class,
+            () -> repo.updateBalance(1L, BigDecimal.ONE));
+
+        assertSame(boom, e.getCause());
+        assertEquals("Update account failed: db says no", e.getMessage());
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     // getBalance
