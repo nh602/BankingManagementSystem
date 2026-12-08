@@ -1,6 +1,7 @@
 package com.banking.service;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import com.banking.dto.AccountDTO;
 import com.banking.dto.CreateAccountRequest;
@@ -13,6 +14,7 @@ import com.banking.dto.UpdateAccountBalanceRequest;
 import com.banking.dto.UpdateCustomerRequest;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
+import com.banking.exception.InvalidCustomerException;
 
 /** Interface defining the bank's operations (create account, deposit, withdraw, transfer, ...). */
 public interface BankService {
@@ -35,8 +37,12 @@ public interface BankService {
         throws InvalidAccountException;
 
     public CustomerDTO createCustomer(CreateCustomerRequest request);
+    /** @throws InvalidCustomerException if the customer id does not exist */
     public void deleteCustomer(long customerId);
+    /** @throws InvalidCustomerException if the request's customer id does not exist */
     public CustomerDTO updateCustomer(UpdateCustomerRequest request);
+    /** @throws InvalidCustomerException if the customer id does not exist */
     public CustomerDTO getCustomerDetails(long customerId);
+    public List<CustomerDTO> listCustomers();
 
 }   

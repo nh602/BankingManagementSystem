@@ -8,12 +8,12 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,9 @@ import com.banking.dto.WithdrawRequest;
 import com.banking.dto.TransferRequest;
 import com.banking.dto.UpdateAccountBalanceRequest;
 import com.banking.dto.UpdateCustomerRequest;
+import com.banking.exception.AccountNotEmptyException;
 import com.banking.exception.DuplicateCustomerException;
+import com.banking.exception.InvalidCustomerException;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account.AccountType;
@@ -100,10 +102,12 @@ class DefaultBankServiceTest {
     }
 
     @Test
-    void getCustomerDetails_unknownCustomer_returnsNull() {
-        when(customers.findById(5L)).thenReturn(null);
+    void getCustomerDetails_unknownCustomer_propagatesInvalidCustomer() {
+        InvalidCustomerException failure = InvalidCustomerException.noSuchCustomer(5L);
+        when(customers.findById(5L)).thenThrow(failure);
 
-        assertNull(ops.getCustomerDetails(5L));
+        assertSame(failure, assertThrows(InvalidCustomerException.class,
+            () -> ops.getCustomerDetails(5L)));
     }
 
     @Test
@@ -115,10 +119,51 @@ class DefaultBankServiceTest {
     }
 
     @Test
-    void updateCustomer_repositoryReturnsNull_resultIsNull() {
-        when(customers.update(5L, "Ada", null, null)).thenReturn(null);
+    void updateCustomer_unknownCustomer_propagatesInvalidCustomer() {
+        InvalidCustomerException failure = InvalidCustomerException.noSuchCustomer(5L);
+        when(customers.update(5L, "Ada", null, null)).thenThrow(failure);
 
-        assertNull(ops.updateCustomer(new UpdateCustomerRequest(5L, "Ada", null, null)));
+        assertSame(failure, assertThrows(InvalidCustomerException.class,
+            () -> ops.updateCustomer(new UpdateCustomerRequest(5L, "Ada", null, null))));
+    }
+
+    @Test
+    void updateCustomer_duplicateEmail_propagates() {
+        DuplicateCustomerException failure = new DuplicateCustomerException("dup", null);
+        when(customers.update(5L, "Ada", "ada@x.com", null)).thenThrow(failure);
+
+        assertSame(failure, assertThrows(DuplicateCustomerException.class,
+            () -> ops.updateCustomer(new UpdateCustomerRequest(5L, "Ada", "ada@x.com", null))));
+    }
+
+    @Test
+    void deleteCustomer_withAccounts_propagatesInvalidCustomer() {
+        InvalidCustomerException failure = new InvalidCustomerException(
+            "Customer 5 still has accounts; delete them first.");
+        doThrow(failure).when(customers).delete(5L);
+
+        assertSame(failure, assertThrows(InvalidCustomerException.class,
+            () -> ops.deleteCustomer(5L)));
+    }
+
+    @Test
+    void listCustomers_mapsEveryCustomerToDto() {
+        when(customers.findAll()).thenReturn(List.of(
+            new Customer(5L, "Ada", "ada@x.com", "555"),
+            new Customer(6L, "Grace", null, "556")));
+
+        assertEquals(List.of(
+            new CustomerDTO(5L, "Ada", "ada@x.com", "555"),
+            new CustomerDTO(6L, "Grace", null, "556")), ops.listCustomers());
+        verify(customers).findAll();
+    }
+
+    @Test
+    void listCustomers_noCustomers_returnsEmptyList() {
+        when(customers.findAll()).thenReturn(List.of());
+
+        assertEquals(List.of(), ops.listCustomers());
+        verify(customers).findAll();
     }
 
     // Accounts
@@ -183,10 +228,13 @@ class DefaultBankServiceTest {
     }
 
     @Test
-    void getAccountDetails_nullFromRepository_isNotMaskedAsDto() throws InvalidAccountException {
-        when(accounts.findByNumber(1L)).thenReturn(null);
+    void deleteAccount_notEmpty_propagatesAccountNotEmpty() throws InvalidAccountException {
+        AccountNotEmptyException failure = new AccountNotEmptyException(
+            "Account 1 has transaction history and cannot be deleted.");
+        doThrow(failure).when(accounts).delete(1L);
 
-        assertNull(ops.getAccountDetails(1L));
+        assertSame(failure, assertThrows(AccountNotEmptyException.class,
+            () -> ops.deleteAccount(1L)));
     }
 
     // Money movement

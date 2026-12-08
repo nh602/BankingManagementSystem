@@ -1,7 +1,6 @@
 package com.banking.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
@@ -43,12 +42,6 @@ class DtoMapperTest {
         assertEquals(
             new AccountDTO(1234567891L, 7L, Account.AccountType.CURRENT, new BigDecimal("20.00"), CREATED),
             DtoMapper.toDTO(current));
-    }
-
-    @Test
-    void toDTO_nullInputs_returnNull() {
-        assertNull(DtoMapper.toDTO((Customer) null));
-        assertNull(DtoMapper.toDTO((Account) null));
     }
 
     @Test

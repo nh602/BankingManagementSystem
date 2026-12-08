@@ -1,6 +1,7 @@
 package com.banking.service;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,5 +110,10 @@ public class DefaultBankService implements BankService {
     @Override
     public CustomerDTO getCustomerDetails(long customerId) {
         return DtoMapper.toDTO(customers.findById(customerId));
+    }
+
+    @Override
+    public List<CustomerDTO> listCustomers() {
+        return customers.findAll().stream().map(DtoMapper::toDTO).toList();
     }
 }
