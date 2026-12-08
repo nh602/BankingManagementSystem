@@ -1,0 +1,173 @@
+package com.banking.repository;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.banking.exception.DuplicateCustomerException;
+import com.banking.model.Customer;
+import com.banking.support.JdbcMockTest;
+
+class CustomerRepositoryTest extends JdbcMockTest {
+
+    CustomerRepository repo;
+
+    @BeforeEach
+    void setUp() {
+        repo = new CustomerRepository(connections);
+    }
+
+    // create
+
+    @Test
+    void create_insertsRowAndReturnsReloadedCustomer() throws Exception {
+        ResultSet keys = mock(ResultSet.class);
+        when(ps.executeUpdate()).thenReturn(1);
+        when(ps.getGeneratedKeys()).thenReturn(keys);
+        when(keys.next()).thenReturn(true);
+        when(keys.getLong(1)).thenReturn(5L);
+        when(rs.next()).thenReturn(true);
+        stubCustomerRow(5L, "Ada", "ada@x.com", "555");
+
+        Customer created = repo.create("Ada", "ada@x.com", "555");
+
+        assertEquals(new Customer(5L, "Ada", "ada@x.com", "555"), created);
+        verify(conn).prepareStatement(
+            "INSERT INTO customer (name, email, phone) VALUES (?, ?, ?);", Statement.RETURN_GENERATED_KEYS);
+        verify(ps).setString(1, "Ada");
+        verify(ps).setString(2, "ada@x.com");
+        verify(ps).setString(3, "555");
+        verify(keys).close();
+    }
+
+    @Test
+    void create_duplicateEmail_throwsDuplicateCustomer() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_DUPLICATE_KEY));
+
+        DuplicateCustomerException e = assertThrows(DuplicateCustomerException.class,
+            () -> repo.create("Ada", "ada@x.com", null));
+
+        assertEquals("A customer with email 'ada@x.com' already exists.", e.getMessage());
+    }
+
+    @Test
+    void create_otherSqlError_isWrapped() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(1));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+            () -> repo.create("Ada", null, null));
+
+        assertEquals("Create customer failed: db says no", e.getMessage());
+    }
+
+    /** Documents current behavior: no row inserted yields null (callers must null-check). */
+    @Test
+    void create_noRowInserted_returnsNull() throws Exception {
+        when(ps.executeUpdate()).thenReturn(0);
+
+        assertNull(repo.create("Ada", null, null));
+    }
+
+    @Test
+    void create_noGeneratedKey_returnsNull() throws Exception {
+        ResultSet keys = mock(ResultSet.class);
+        when(ps.executeUpdate()).thenReturn(1);
+        when(ps.getGeneratedKeys()).thenReturn(keys);
+        when(keys.next()).thenReturn(false);
+
+        assertNull(repo.create("Ada", null, null));
+    }
+
+    // findById / findAll
+
+    @Test
+    void findById_existing_returnsCustomer() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubCustomerRow(5L, "Ada", "ada@x.com", "555");
+
+        assertEquals(new Customer(5L, "Ada", "ada@x.com", "555"), repo.findById(5L));
+        verify(ps).setLong(1, 5L);
+    }
+
+    @Test
+    void findById_missing_returnsNull() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        assertNull(repo.findById(5L));
+    }
+
+    @Test
+    void findById_sqlError_isWrapped() throws Exception {
+        when(ps.executeQuery()).thenThrow(sqlError(1));
+
+        assertThrows(IllegalStateException.class, () -> repo.findById(5L));
+    }
+
+    @Test
+    void findAll_returnsEveryCustomer() throws Exception {
+        when(rs.next()).thenReturn(true, true, false);
+        when(rs.getLong("customer_id")).thenReturn(1L, 2L);
+        when(rs.getString("name")).thenReturn("Ada", "Bob");
+        when(rs.getString("email")).thenReturn("a@x.com", "b@x.com");
+        when(rs.getString("phone")).thenReturn(null, "555");
+
+        assertEquals(List.of(new Customer(1L, "Ada", "a@x.com", null), new Customer(2L, "Bob", "b@x.com", "555")),
+            repo.findAll());
+    }
+
+    @Test
+    void findAll_empty_returnsEmptyList() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        assertEquals(List.of(), repo.findAll());
+    }
+
+    // delete / update  (currently empty stubs in CustomerRepository)
+
+    @Test
+    void delete_issuesDeleteForThatCustomer() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+
+        repo.delete(5L);
+
+        verify(conn).prepareStatement(org.mockito.ArgumentMatchers.contains("DELETE FROM customer"));
+        verify(ps).setLong(1, 5L);
+        verify(ps).executeUpdate();
+    }
+
+    @Test
+    void delete_sqlError_isWrapped() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(1));
+
+        assertThrows(IllegalStateException.class, () -> repo.delete(5L));
+    }
+
+    @Test
+    void update_writesFieldsAndReturnsReloadedCustomer() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+        when(rs.next()).thenReturn(true);
+        stubCustomerRow(5L, "Ada L", "ada@x.com", "555");
+
+        Customer updated = repo.update(5L, "Ada L", "ada@x.com", "555");
+
+        assertEquals(new Customer(5L, "Ada L", "ada@x.com", "555"), updated);
+        verify(ps).setString(1, "Ada L");
+    }
+
+    @Test
+    void update_duplicateEmail_throwsDuplicateCustomer() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_DUPLICATE_KEY));
+
+        assertThrows(DuplicateCustomerException.class, () -> repo.update(5L, "Ada", "taken@x.com", null));
+    }
+}

@@ -1,0 +1,220 @@
+package com.banking.repository;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.time.Instant;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import com.banking.exception.InvalidAccountException;
+import com.banking.exception.InvalidCustomerException;
+import com.banking.model.Account;
+import com.banking.model.Account.AccountType;
+import com.banking.model.SavingsAccount;
+import com.banking.support.JdbcMockTest;
+
+class AccountRepositoryTest extends JdbcMockTest {
+
+    private static final Instant CREATED = Instant.parse("2026-01-01T00:00:00Z");
+
+    AccountRepository repo;
+
+    @BeforeEach
+    void setUp() {
+        repo = new AccountRepository(connections);
+    }
+
+    // create
+
+    @Test
+    void create_insertsRowWithGeneratedNumberAndReturnsStoredAccount() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "150.00", CREATED);
+
+        Account created = repo.create(7L, AccountType.SAVINGS, new BigDecimal("150.00"));
+
+        assertInstanceOf(SavingsAccount.class, created);
+        ArgumentCaptor<Long> number = ArgumentCaptor.forClass(Long.class);
+        // setLong(1, ..) runs for the INSERT and again for the read-back; both use the same number.
+        verify(ps, times(2)).setLong(org.mockito.ArgumentMatchers.eq(1), number.capture());
+        assertEquals(number.getAllValues().get(0), number.getAllValues().get(1));
+        assertEquals(10, String.valueOf(number.getAllValues().get(0)).length(), "account number should be 10 digits");
+        verify(ps).setLong(2, 7L);
+        verify(ps).setString(3, "SAVINGS");
+        verify(ps).setBigDecimal(4, new BigDecimal("150.00"));
+    }
+
+    @Test
+    void create_duplicateAccountNumber_retriesWithNewNumber() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_DUPLICATE_KEY)).thenReturn(1);
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "0", CREATED);
+
+        Account created = repo.create(7L, AccountType.CURRENT, BigDecimal.ZERO);
+
+        assertEquals(1L, created.accountId());
+        verify(ps, times(2)).executeUpdate();
+    }
+
+    @Test
+    void create_numberAlwaysTaken_givesUpAfterFiveAttempts() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_DUPLICATE_KEY));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+            () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
+
+        assertEquals("Could not generate a unique account number", e.getMessage());
+        verify(ps, times(5)).executeUpdate();
+    }
+
+    @Test
+    void create_unknownCustomer_throwsInvalidCustomerWithoutRetry() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_FOREIGN_KEY_FAIL));
+
+        InvalidCustomerException e = assertThrows(InvalidCustomerException.class,
+            () -> repo.create(99L, AccountType.SAVINGS, BigDecimal.TEN));
+
+        assertEquals("No customer exists with id 99.", e.getMessage());
+        verify(ps, times(1)).executeUpdate();
+    }
+
+    @Test
+    void create_otherSqlError_isWrapped() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(1));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+            () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
+
+        assertEquals("Create account failed: db says no", e.getMessage());
+    }
+
+    @Test
+    void create_rowCannotBeReadBack_throwsIllegalState() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+        when(rs.next()).thenReturn(false);
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+            () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
+
+        assertInstanceOf(InvalidAccountException.class, e.getCause());
+    }
+
+    // findByNumber
+
+    @Test
+    void findByNumber_existing_returnsMappedAccount() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "150.00", CREATED);
+
+        Account a = repo.findByNumber(1_234_567_890L);
+
+        assertEquals(1_234_567_890L, a.accountNumber());
+        verify(ps).setLong(1, 1_234_567_890L);
+    }
+
+    @Test
+    void findByNumber_missing_throwsInvalidAccountNamingTheNumber() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        InvalidAccountException e = assertThrows(InvalidAccountException.class, () -> repo.findByNumber(99L));
+
+        assertEquals("Failed to find account for number: 99", e.getMessage());
+    }
+
+    @Test
+    void findByNumber_sqlError_isWrapped() throws Exception {
+        when(ps.executeQuery()).thenThrow(sqlError(1));
+
+        assertThrows(IllegalStateException.class, () -> repo.findByNumber(1L));
+    }
+
+    // delete
+
+    @Test
+    void delete_existing_issuesDeleteForThatNumber() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+
+        repo.delete(1_234_567_890L);
+
+        verify(conn).prepareStatement("DELETE FROM account WHERE account_number = ?");
+        verify(ps).setLong(1, 1_234_567_890L);
+        verify(conn).close();
+    }
+
+    @Test
+    void delete_unknownAccount_throwsInvalidAccount() throws Exception {
+        when(ps.executeUpdate()).thenReturn(0);
+
+        assertThrows(InvalidAccountException.class, () -> repo.delete(99L));
+    }
+
+    @Test
+    void delete_sqlError_isWrapped() throws Exception {
+        SQLException boom = sqlError(1);
+        when(ps.executeUpdate()).thenThrow(boom);
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> repo.delete(1L));
+
+        assertSame(boom, e.getCause());
+    }
+
+    // updateBalance
+
+    @Test
+    void updateBalance_existing_writesBalanceAndReturnsReloadedAccount() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "500.00", CREATED);
+
+        Account a = repo.updateBalance(1_234_567_890L, new BigDecimal("500.00"));
+
+        verify(ps).setBigDecimal(1, new BigDecimal("500.00"));
+        verify(ps).setLong(2, 1_234_567_890L);
+        assertEquals(new BigDecimal("500.00"), a.balance());
+    }
+
+    @Test
+    void updateBalance_unknownAccount_throwsAndDoesNotReload() throws Exception {
+        when(ps.executeUpdate()).thenReturn(0);
+
+        assertThrows(InvalidAccountException.class, () -> repo.updateBalance(99L, BigDecimal.ONE));
+
+        verify(ps, never()).executeQuery();
+    }
+
+    @Test
+    void updateBalance_sqlError_isWrapped() throws Exception {
+        when(ps.executeUpdate()).thenThrow(sqlError(1));
+
+        assertThrows(IllegalStateException.class, () -> repo.updateBalance(1L, BigDecimal.ONE));
+    }
+
+    // getBalance  (currently a stub that always returns ZERO)
+
+    @Test
+    void getBalance_existing_returnsBalanceFromDatabase() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "150.00", CREATED);
+
+        assertEquals(new BigDecimal("150.00"), repo.getBalance(1_234_567_890L));
+    }
+
+    @Test
+    void getBalance_unknownAccount_throwsInvalidAccount() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        assertThrows(InvalidAccountException.class, () -> repo.getBalance(99L));
+    }
+}
