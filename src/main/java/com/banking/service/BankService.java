@@ -1,4 +1,4 @@
-package com.banking;
+package com.banking.service;
 
 import java.math.BigDecimal;
 
@@ -11,7 +11,7 @@ import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 
 /** Interface defining the bank's operations (create account, deposit, withdraw, transfer, ...). */
-public interface BankOperations {
+public interface BankService {
     public AccountDTO createAccount(CreateAccountRequest request);
     public void deleteAccount(long accountNumber)
         throws InvalidAccountException;

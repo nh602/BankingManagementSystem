@@ -3,14 +3,16 @@ package com.banking;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 
+import com.banking.database.DBConnection;
+import com.banking.service.BankService;
 import com.banking.dto.*;
 import com.banking.exception.DataAccessException;
 import com.banking.model.Account;
-import com.banking.operations.BankingOperations;
+import com.banking.service.DefaultBankService;
 import com.banking.utility.*;
 
 public class Main {
-    static BankOperations bo = null;
+    static BankService bo = null;
 
     enum BANK_OP {
         CREATE_ACCOUNT,
@@ -160,13 +162,13 @@ public class Main {
     }
 
     /** One REPL iteration: choose an operation, then run it against the given bank. */
-    static void runOnce(BankOperations bank) {
+    static void runOnce(BankService bank) {
         BANK_OP op = replHelper();
         dispatch(op, bank);
     }
 
     /** Collects createAccount's fields (customer id, type, initial deposit) and calls the bank. */
-    private static void createAccountFlow(BankOperations bank) {
+    private static void createAccountFlow(BankService bank) {
         long customerId = InputUtility.getLongInput("Customer ID: ");
         Account.AccountType type = InputUtility.getEnumInput("Account type? ", Account.AccountType.class);
         BigDecimal initialDeposit = InputUtility.getNonNegativeMoneyInput("Initial deposit: ");
@@ -184,7 +186,7 @@ public class Main {
     }
 
     /** Collects createCustomer's fields (String name, String email, String phone) and calls the bank */
-    private static void createCustomerFlow(BankOperations bank) {
+    private static void createCustomerFlow(BankService bank) {
         String name = InputUtility.getInput("Customer Name: ");
         String email = InputUtility.getInput("Customer Email: ");
         String phone = InputUtility.getInput("Customer Phone: ");
@@ -217,7 +219,7 @@ public class Main {
     }
 
     /** Prompts for the chosen operation's arguments and calls the bank. */
-    static void dispatch(BANK_OP op, BankOperations bank) {
+    static void dispatch(BANK_OP op, BankService bank) {
         System.out.println("\n" + op.name());
         // TODO: for each op, prompt via InputUtility, call bank, and catch
         //       InsufficientBalanceException / InvalidAccountException to report the error.
@@ -237,13 +239,13 @@ public class Main {
             case UPDATE_CUSTOMER:
             case READ_CUSTOMER:
             case DELETE_CUSTOMER:
-            case LIST_CUSTOMERS:   // no matching BankOperations method yet
+            case LIST_CUSTOMERS:   // no matching BankService method yet
                 break;
         }
     }
 
     public static void main(String[] args) {
-        bo = new BankingOperations();
+        bo = new DefaultBankService(DBConnection::getConnection);
         while(true){
             runOnce(bo);
         }

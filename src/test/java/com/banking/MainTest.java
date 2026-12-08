@@ -25,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.banking.service.BankService;
 import com.banking.dto.AccountDTO;
 import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.CreateCustomerRequest;
@@ -38,14 +39,14 @@ import com.banking.model.Account.AccountType;
 import com.banking.utility.InputUtility;
 
 /**
- * Tests the REPL/dispatch logic in Main against a mocked BankOperations.
- * Needs Main to accept a BankOperations (instead of the static `bo` field set to null)
+ * Tests the REPL/dispatch logic in Main against a mocked BankService.
+ * Needs Main to accept a BankService (instead of the static `bo` field set to null)
  * and InputUtility to be able to read scripted input.
  */
 @ExtendWith(MockitoExtension.class)
 class MainTest {
 
-    @Mock BankOperations bank;
+    @Mock BankService bank;
 
     private final PrintStream originalOut = System.out;
     private ByteArrayOutputStream out;

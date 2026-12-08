@@ -1,13 +1,11 @@
-package com.banking.operations;
+package com.banking.service;
 
 import java.math.BigDecimal;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.banking.BankOperations;
 import com.banking.database.ConnectionProvider;
-import com.banking.database.DBConnection;
 import com.banking.dto.AccountDTO;
 import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.CreateCustomerRequest;
@@ -20,24 +18,20 @@ import com.banking.repository.AccountRepository;
 import com.banking.repository.CustomerRepository;
 import com.banking.repository.TransactionRepository;
 
-/** {@link BankOperations} facade that delegates to the JDBC repositories. */
-public class BankingOperations implements BankOperations {
-    private static final Logger log = LoggerFactory.getLogger(BankingOperations.class);
+/** {@link BankService} facade that delegates to the JDBC repositories. */
+public class DefaultBankService implements BankService {
+    private static final Logger log = LoggerFactory.getLogger(DefaultBankService.class);
 
     private final CustomerRepository customers;
     private final AccountRepository accounts;
     private final TransactionRepository transactions;
 
-    public BankingOperations() {
-        this(DBConnection::getConnection);
-    }
-
-    public BankingOperations(ConnectionProvider connections) {
+    public DefaultBankService(ConnectionProvider connections) {
         this(new CustomerRepository(connections), new AccountRepository(connections),
             new TransactionRepository(connections));
     }
 
-    public BankingOperations(CustomerRepository customers, AccountRepository accounts,
+    public DefaultBankService(CustomerRepository customers, AccountRepository accounts,
             TransactionRepository transactions) {
         this.customers = customers;
         this.accounts = accounts;

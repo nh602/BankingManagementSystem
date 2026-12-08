@@ -1,4 +1,4 @@
-package com.banking.operations;
+package com.banking.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,9 +37,9 @@ import com.banking.repository.AccountRepository;
 import com.banking.repository.CustomerRepository;
 import com.banking.repository.TransactionRepository;
 
-/** Tests BankingOperations' DTO handling against mocked repositories. */
+/** Tests DefaultBankService' DTO handling against mocked repositories. */
 @ExtendWith(MockitoExtension.class)
-class BankingOperationsTest {
+class DefaultBankServiceTest {
 
     private static final Instant CREATED = Instant.parse("2026-01-01T00:00:00Z");
 
@@ -47,11 +47,11 @@ class BankingOperationsTest {
     @Mock AccountRepository accounts;
     @Mock TransactionRepository transactions;
 
-    BankingOperations ops;
+    DefaultBankService ops;
 
     @BeforeEach
     void setUp() {
-        ops = new BankingOperations(customers, accounts, transactions);
+        ops = new DefaultBankService(customers, accounts, transactions);
     }
 
     private static SavingsAccount savings() {
@@ -255,10 +255,15 @@ class BankingOperationsTest {
     }
 
     @Test
+    void constructor_withoutDependencies_isUnavailable() {
+        assertThrows(NoSuchMethodException.class, () -> DefaultBankService.class.getConstructor());
+    }
+
+    @Test
     void connectionProviderConstructor_buildsWorkingInstance() {
         ConnectionProvider provider = () -> { throw new java.sql.SQLException("unused"); };
 
         // Construction must not open a connection.
-        new BankingOperations(provider);
+        new DefaultBankService(provider);
     }
 }
