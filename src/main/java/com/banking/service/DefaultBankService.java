@@ -10,6 +10,10 @@ import com.banking.dto.AccountDTO;
 import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.CreateCustomerRequest;
 import com.banking.dto.CustomerDTO;
+import com.banking.dto.DepositRequest;
+import com.banking.dto.WithdrawRequest;
+import com.banking.dto.TransferRequest;
+import com.banking.dto.UpdateAccountBalanceRequest;
 import com.banking.dto.DtoMapper;
 import com.banking.dto.UpdateCustomerRequest;
 import com.banking.exception.InsufficientBalanceException;
@@ -51,9 +55,9 @@ public class DefaultBankService implements BankService {
     }
 
     @Override
-    public AccountDTO updateAccount(long accountNumber, BigDecimal newBalance) throws InvalidAccountException {
-        log.info("Setting balance of account {} to {}", accountNumber, newBalance);
-        return DtoMapper.toDTO(accounts.updateBalance(accountNumber, newBalance));
+    public AccountDTO updateAccount(UpdateAccountBalanceRequest request) throws InvalidAccountException {
+        log.info("Setting balance of account {} to {}", request.accountNumber(), request.newBalance());
+        return DtoMapper.toDTO(accounts.updateBalance(request.accountNumber(), request.newBalance()));
     }
 
     @Override
@@ -62,23 +66,23 @@ public class DefaultBankService implements BankService {
     }
 
     @Override
-    public void deposit(long accountNumber, BigDecimal amount) throws InvalidAccountException {
-        log.debug("Deposit requested: {} into account {}", amount, accountNumber);
-        transactions.deposit(accountNumber, amount);
+    public void deposit(DepositRequest request) throws InvalidAccountException {
+        log.debug("Deposit requested: {} into account {}", request.amount(), request.accountNumber());
+        transactions.deposit(request.accountNumber(), request.amount());
     }
 
     @Override
-    public void withdraw(long accountNumber, BigDecimal amount)
+    public void withdraw(WithdrawRequest request)
             throws InsufficientBalanceException, InvalidAccountException {
-        log.debug("Withdrawal requested: {} from account {}", amount, accountNumber);
-        transactions.withdraw(accountNumber, amount);
+        log.debug("Withdrawal requested: {} from account {}", request.amount(), request.accountNumber());
+        transactions.withdraw(request.accountNumber(), request.amount());
     }
 
     @Override
-    public void transfer(long fromAccountNumber, long toAccountNumber, BigDecimal amount)
+    public void transfer(TransferRequest request)
             throws InsufficientBalanceException, InvalidAccountException {
-        log.debug("Transfer requested: {} from account {} to account {}", amount, fromAccountNumber, toAccountNumber);
-        transactions.transfer(fromAccountNumber, toAccountNumber, amount);
+        log.debug("Transfer requested: {} from account {} to account {}", request.amount(), request.fromAccountNumber(), request.toAccountNumber());
+        transactions.transfer(request.fromAccountNumber(), request.toAccountNumber(), request.amount());
     }
 
     @Override

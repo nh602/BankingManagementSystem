@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -30,6 +29,10 @@ import com.banking.dto.AccountDTO;
 import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.CreateCustomerRequest;
 import com.banking.dto.CustomerDTO;
+import com.banking.dto.DepositRequest;
+import com.banking.dto.WithdrawRequest;
+import com.banking.dto.TransferRequest;
+import com.banking.dto.UpdateAccountBalanceRequest;
 import com.banking.dto.UpdateCustomerRequest;
 import com.banking.exception.DataAccessException;
 import com.banking.exception.InsufficientBalanceException;
@@ -130,14 +133,14 @@ class MainTest {
 
         Main.dispatch(Main.BANK_OP.DEPOSIT_FUNDS, bank);
 
-        verify(bank).deposit(1234567890L, new BigDecimal("25.00"));
+        verify(bank).deposit(new DepositRequest(1234567890L, new BigDecimal("25.00")));
     }
 
     @Test
     void deposit_invalidAccount_reportsErrorAndContinues() throws Exception {
         script("99\n25.00\n");
         doThrow(new InvalidAccountException("Failed to find account for number: 99"))
-            .when(bank).deposit(eq(99L), any());
+            .when(bank).deposit(any());
 
         assertDoesNotThrow(() -> Main.dispatch(Main.BANK_OP.DEPOSIT_FUNDS, bank));
 
@@ -150,14 +153,14 @@ class MainTest {
 
         Main.dispatch(Main.BANK_OP.WITHDRAW_FUNDS, bank);
 
-        verify(bank).withdraw(1234567890L, new BigDecimal("25.00"));
+        verify(bank).withdraw(new WithdrawRequest(1234567890L, new BigDecimal("25.00")));
     }
 
     @Test
     void withdraw_insufficientBalance_reportsErrorAndContinues() throws Exception {
         script("1234567890\n1000\n");
         doThrow(new InsufficientBalanceException("Insufficient funds for withdrawal."))
-            .when(bank).withdraw(eq(1234567890L), any());
+            .when(bank).withdraw(any());
 
         assertDoesNotThrow(() -> Main.dispatch(Main.BANK_OP.WITHDRAW_FUNDS, bank));
 
@@ -170,14 +173,14 @@ class MainTest {
 
         Main.dispatch(Main.BANK_OP.TRANSFER_FUNDS, bank);
 
-        verify(bank).transfer(111L, 222L, new BigDecimal("5.00"));
+        verify(bank).transfer(new TransferRequest(111L, 222L, new BigDecimal("5.00")));
     }
 
     @Test
     void transfer_insufficientBalance_reportsErrorAndContinues() throws Exception {
         script("111\n222\n5.00\n");
         doThrow(new InsufficientBalanceException("Insufficient funds for withdrawal."))
-            .when(bank).transfer(eq(111L), eq(222L), any());
+            .when(bank).transfer(any());
 
         assertDoesNotThrow(() -> Main.dispatch(Main.BANK_OP.TRANSFER_FUNDS, bank));
 
@@ -209,12 +212,12 @@ class MainTest {
     @Test
     void updateAccount_callsBankUpdateAccountWithNewBalance() throws Exception {
         script("1234567890\n500.00\n");
-        when(bank.updateAccount(eq(1234567890L), any())).thenReturn(
+        when(bank.updateAccount(any())).thenReturn(
             new AccountDTO(1234567890L, 7L, AccountType.SAVINGS, new BigDecimal("500.00"), Instant.EPOCH));
 
         Main.dispatch(Main.BANK_OP.UPDATE_ACCOUNT, bank);
 
-        verify(bank).updateAccount(1234567890L, new BigDecimal("500.00"));
+        verify(bank).updateAccount(new UpdateAccountBalanceRequest(1234567890L, new BigDecimal("500.00")));
     }
 
     @Test

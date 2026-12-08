@@ -25,6 +25,10 @@ import com.banking.dto.AccountDTO;
 import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.CreateCustomerRequest;
 import com.banking.dto.CustomerDTO;
+import com.banking.dto.DepositRequest;
+import com.banking.dto.WithdrawRequest;
+import com.banking.dto.TransferRequest;
+import com.banking.dto.UpdateAccountBalanceRequest;
 import com.banking.dto.UpdateCustomerRequest;
 import com.banking.exception.DuplicateCustomerException;
 import com.banking.exception.InsufficientBalanceException;
@@ -136,10 +140,11 @@ class DefaultBankServiceTest {
     }
 
     @Test
-    void updateAccount_returnsDto() throws InvalidAccountException {
+    void updateAccount_delegatesToUpdateBalanceAndMapsDto() throws InvalidAccountException {
         when(accounts.updateBalance(1234567890L, new BigDecimal("150.00"))).thenReturn(savings());
 
-        assertEquals(savingsDto(), ops.updateAccount(1234567890L, new BigDecimal("150.00")));
+        assertEquals(savingsDto(), ops.updateAccount(new UpdateAccountBalanceRequest(1234567890L, new BigDecimal("150.00"))));
+        verify(accounts).updateBalance(1234567890L, new BigDecimal("150.00"));
     }
 
     @Test
@@ -187,7 +192,7 @@ class DefaultBankServiceTest {
     // Money movement
     @Test
     void deposit_delegatesToTransactionRepository() throws InvalidAccountException {
-        ops.deposit(1234567890L, new BigDecimal("25.00"));
+        ops.deposit(new DepositRequest(1234567890L, new BigDecimal("25.00")));
 
         verify(transactions).deposit(1234567890L, new BigDecimal("25.00"));
         verifyNoInteractions(accounts, customers);
@@ -197,12 +202,12 @@ class DefaultBankServiceTest {
     void deposit_unknownAccount_propagatesInvalidAccount() throws InvalidAccountException {
         doThrow(new InvalidAccountException("nope")).when(transactions).deposit(eq(99L), any());
 
-        assertThrows(InvalidAccountException.class, () -> ops.deposit(99L, BigDecimal.TEN));
+        assertThrows(InvalidAccountException.class, () -> ops.deposit(new DepositRequest(99L, BigDecimal.TEN)));
     }
 
     @Test
     void withdraw_delegatesToTransactionRepository() throws Exception {
-        ops.withdraw(1234567890L, new BigDecimal("25.00"));
+        ops.withdraw(new WithdrawRequest(1234567890L, new BigDecimal("25.00")));
 
         verify(transactions).withdraw(1234567890L, new BigDecimal("25.00"));
     }
@@ -213,12 +218,30 @@ class DefaultBankServiceTest {
         doThrow(failure).when(transactions).withdraw(eq(1L), any());
 
         assertSame(failure, assertThrows(InsufficientBalanceException.class,
-            () -> ops.withdraw(1L, BigDecimal.TEN)));
+            () -> ops.withdraw(new WithdrawRequest(1L, BigDecimal.TEN))));
     }
 
     @Test
-    void transfer_delegatesWithAccountsInOrder() throws Exception {
-        ops.transfer(111L, 222L, new BigDecimal("5.00"));
+    void withdraw_unknownAccount_propagatesInvalidAccount() throws Exception {
+        InvalidAccountException failure = new InvalidAccountException("nope");
+        doThrow(failure).when(transactions).withdraw(eq(99L), any());
+
+        assertSame(failure, assertThrows(InvalidAccountException.class,
+            () -> ops.withdraw(new WithdrawRequest(99L, BigDecimal.TEN))));
+    }
+
+    @Test
+    void updateAccount_unknownAccount_propagatesInvalidAccount() throws InvalidAccountException {
+        InvalidAccountException failure = new InvalidAccountException("nope");
+        when(accounts.updateBalance(99L, BigDecimal.TEN)).thenThrow(failure);
+
+        assertSame(failure, assertThrows(InvalidAccountException.class,
+            () -> ops.updateAccount(new UpdateAccountBalanceRequest(99L, BigDecimal.TEN))));
+    }
+
+    @Test
+    void transfer_delegatesBothAccountsAndAmount() throws Exception {
+        ops.transfer(new TransferRequest(111L, 222L, new BigDecimal("5.00")));
 
         verify(transactions).transfer(111L, 222L, new BigDecimal("5.00"));
     }
@@ -227,14 +250,14 @@ class DefaultBankServiceTest {
     void transfer_insufficientFunds_propagates() throws Exception {
         doThrow(new InsufficientBalanceException("no")).when(transactions).transfer(eq(1L), eq(2L), any());
 
-        assertThrows(InsufficientBalanceException.class, () -> ops.transfer(1L, 2L, BigDecimal.TEN));
+        assertThrows(InsufficientBalanceException.class, () -> ops.transfer(new TransferRequest(1L, 2L, BigDecimal.TEN)));
     }
 
     @Test
     void transfer_unknownAccount_propagatesInvalidAccount() throws Exception {
         doThrow(new InvalidAccountException("no")).when(transactions).transfer(eq(1L), eq(2L), any());
 
-        assertThrows(InvalidAccountException.class, () -> ops.transfer(1L, 2L, BigDecimal.TEN));
+        assertThrows(InvalidAccountException.class, () -> ops.transfer(new TransferRequest(1L, 2L, BigDecimal.TEN)));
     }
 
     @Test
@@ -242,14 +265,14 @@ class DefaultBankServiceTest {
         doThrow(new IllegalStateException("db down")).when(transactions).deposit(eq(1L), any());
 
         assertEquals("db down", assertThrows(IllegalStateException.class,
-            () -> ops.deposit(1L, BigDecimal.TEN)).getMessage());
+            () -> ops.deposit(new DepositRequest(1L, BigDecimal.TEN))).getMessage());
     }
 
     @Test
     void failedMoneyMovement_neverTouchesOtherRepositories() throws Exception {
         doThrow(new IllegalStateException("db down")).when(transactions).deposit(eq(1L), any());
 
-        assertThrows(IllegalStateException.class, () -> ops.deposit(1L, BigDecimal.TEN));
+        assertThrows(IllegalStateException.class, () -> ops.deposit(new DepositRequest(1L, BigDecimal.TEN)));
 
         verify(accounts, never()).updateBalance(org.mockito.ArgumentMatchers.anyLong(), any());
     }
