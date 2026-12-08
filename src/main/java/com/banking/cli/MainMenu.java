@@ -23,7 +23,8 @@ public final class MainMenu {
         Menu fundsMenu = new Menu(List.of(
             new Menu.Entry("TRANSFER Funds", funds::transfer),
             new Menu.Entry("WITHDRAW Funds", funds::withdraw),
-            new Menu.Entry("DEPOSIT Funds", funds::deposit)
+            new Menu.Entry("DEPOSIT Funds", funds::deposit),
+            new Menu.Entry("LIST Transactions", funds::listTransactions)
         ), "Go back");
 
         Menu customerMenu = new Menu(List.of(

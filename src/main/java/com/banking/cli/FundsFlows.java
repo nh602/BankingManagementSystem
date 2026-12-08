@@ -2,7 +2,10 @@ package com.banking.cli;
 
 import java.math.BigDecimal;
 
+import java.util.List;
+
 import com.banking.dto.DepositRequest;
+import com.banking.dto.TransactionDTO;
 import com.banking.dto.TransferRequest;
 import com.banking.dto.WithdrawRequest;
 import com.banking.service.BankService;
@@ -29,6 +32,21 @@ public final class FundsFlows {
             BigDecimal amount = ConsoleInput.getPositiveMoneyInput("Amount: ");
             bank.withdraw(new WithdrawRequest(number, amount));
             System.out.println("Withdrew " + amount + " from account " + number + ".");
+        });
+    }
+
+    public void listTransactions() {
+        ErrorReporter.run(() -> {
+            long number = ConsoleInput.getLongInput("Account number: ");
+            List<TransactionDTO> entries = bank.listTransactions(number);
+            if (entries.isEmpty()) {
+                System.out.println("No transactions found.");
+                return;
+            }
+            for (TransactionDTO t : entries) {
+                System.out.println(t.createdAt() + " " + t.transactionType() + " " + t.amount()
+                    + " ref " + t.transactionReference());
+            }
         });
     }
 

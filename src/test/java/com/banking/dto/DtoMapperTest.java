@@ -14,6 +14,7 @@ import com.banking.model.Account;
 import com.banking.model.CurrentAccount;
 import com.banking.model.Customer;
 import com.banking.model.SavingsAccount;
+import com.banking.model.Transaction;
 
 class DtoMapperTest {
 
@@ -51,5 +52,13 @@ class DtoMapperTest {
             .toList();
 
         assertEquals(List.of("accountNumber", "customerId", "accountType", "balance", "createdAt"), names);
+    }
+
+    @Test
+    void toDTO_transaction_copiesPublicFields() {
+        Transaction t = new Transaction(9L, 3L, Transaction.TransactionType.WITHDRAW, new BigDecimal("4.00"), 77L, CREATED);
+
+        assertEquals(new TransactionDTO(Transaction.TransactionType.WITHDRAW, new BigDecimal("4.00"), 77L, CREATED),
+            DtoMapper.toDTO(t));
     }
 }
