@@ -39,5 +39,6 @@ CREATE TABLE IF NOT EXISTS account_transaction (
         FOREIGN KEY (account_id) REFERENCES account(account_id)
 );
 
--- Upgrading an existing database created before TRANSFER_OUT/TRANSFER_IN existed:
+-- Upgrading an existing database created before TRANSFER_OUT/TRANSFER_IN existed: run
+-- migrations/001_transaction_type_transfer_split.sql, or:
 --   ALTER TABLE account_transaction MODIFY type ENUM('DEPOSIT','WITHDRAW','TRANSFER_OUT','TRANSFER_IN') NOT NULL;
