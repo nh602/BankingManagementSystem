@@ -145,8 +145,15 @@ class MainMenuTest {
     }
 
     @Test
-    void runOnce_goBack_returnsToTopMenu() {
+    void runOnce_listAccounts_callsMatchingFlow() {
         assertTrue(runMenu("1\n5\n"));
+        verify(bank).listAccounts();
+        verifyNoMoreInteractions(bank);
+    }
+
+    @Test
+    void runOnce_goBack_returnsToTopMenu() {
+        assertTrue(runMenu("1\n6\n"));
         verifyNoInteractions(bank);
     }
 

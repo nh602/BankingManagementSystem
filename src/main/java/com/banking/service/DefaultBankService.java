@@ -68,6 +68,11 @@ public class DefaultBankService implements BankService {
     }
 
     @Override
+    public List<AccountDTO> listAccounts() {
+        return accounts.findAll().stream().map(DtoMapper::toDTO).toList();
+    }
+
+    @Override
     public void deposit(DepositRequest request) throws InvalidAccountException {
         log.debug("Deposit requested: {} into account {}", request.amount(), request.accountNumber());
         transactions.deposit(request.accountNumber(), request.amount());

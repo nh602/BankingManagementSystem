@@ -150,6 +150,22 @@ class DefaultBankServiceTest {
     }
 
     @Test
+    void listAccounts_mapsEveryAccountToDto() {
+        when(accounts.findAll()).thenReturn(List.of(savings()));
+
+        assertEquals(List.of(savingsDto()), ops.listAccounts());
+        verify(accounts).findAll();
+    }
+
+    @Test
+    void listAccounts_noAccounts_returnsEmptyList() {
+        when(accounts.findAll()).thenReturn(List.of());
+
+        assertEquals(List.of(), ops.listAccounts());
+        verify(accounts).findAll();
+    }
+
+    @Test
     void listCustomers_mapsEveryCustomerToDto() {
         when(customers.findAll()).thenReturn(List.of(
             new Customer(5L, "Ada", "ada@x.com", "555"),

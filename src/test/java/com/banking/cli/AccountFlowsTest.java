@@ -1,6 +1,7 @@
 package com.banking.cli;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -188,5 +189,27 @@ class AccountFlowsTest {
 
         assertTrue(out.toString().contains(
             "Error: Account 1234567890 still has a balance of 150.00; withdraw or transfer it first."));
+    }
+
+    @Test
+    void list_printsEveryAccount() {
+        AccountDTO a = new AccountDTO(1L, 7L, AccountType.CURRENT, new BigDecimal("20"), Instant.EPOCH);
+        AccountDTO b = new AccountDTO(2L, 8L, AccountType.SAVINGS, new BigDecimal("30"), Instant.EPOCH);
+        when(bank.listAccounts()).thenReturn(java.util.List.of(a, b));
+
+        flows.list();
+
+        verify(bank).listAccounts();
+        assertEquals(a + System.lineSeparator() + b + System.lineSeparator(), out.toString());
+    }
+
+    @Test
+    void list_empty_printsNoAccountsFound() {
+        when(bank.listAccounts()).thenReturn(java.util.List.of());
+
+        flows.list();
+
+        verify(bank).listAccounts();
+        assertEquals("No accounts found." + System.lineSeparator(), out.toString());
     }
 }

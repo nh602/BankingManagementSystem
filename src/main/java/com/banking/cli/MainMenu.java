@@ -17,7 +17,8 @@ public final class MainMenu {
             new Menu.Entry("CREATE Account", accounts::create),
             new Menu.Entry("UPDATE Account", accounts::update),
             new Menu.Entry("READ Account", accounts::read),
-            new Menu.Entry("DELETE Account", accounts::delete)
+            new Menu.Entry("DELETE Account", accounts::delete),
+            new Menu.Entry("LIST Accounts", accounts::list)
         ), "Go back");
 
         Menu fundsMenu = new Menu(List.of(

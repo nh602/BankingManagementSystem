@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -327,5 +328,26 @@ class AccountRepositoryTest extends JdbcMockTest {
         verify(ps).setBigDecimal(1, new BigDecimal("42.00"));
         verify(ps).setLong(2, 5L);
         verify(conn, never()).close();
+    }
+
+    // findAll
+
+    @Test
+    void findAll_returnsEveryAccountOrderedByNumber() throws Exception {
+        when(rs.next()).thenReturn(true, true, false);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "150.00", CREATED);
+
+        List<Account> found = repo.findAll();
+
+        assertEquals(2, found.size());
+        assertEquals(1_234_567_890L, found.get(0).accountNumber());
+        verify(conn).prepareStatement("SELECT * FROM account ORDER BY account_number");
+    }
+
+    @Test
+    void findAll_empty_returnsEmptyList() throws Exception {
+        when(rs.next()).thenReturn(false);
+
+        assertEquals(List.of(), repo.findAll());
     }
 }
