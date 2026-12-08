@@ -26,6 +26,7 @@ public interface BankService {
         throws InvalidAccountException;
     public AccountDTO getAccountDetails(long accountNumber) 
         throws InvalidAccountException;
+    public List<AccountDTO> listAccounts();
 
     public void deposit(DepositRequest request)
         throws InvalidAccountException;
