@@ -2,6 +2,7 @@ package com.banking.database;
 
 import com.banking.model.Account;
 import com.banking.model.Customer;
+import com.banking.model.Transaction;
 
 /** Row mappers for the application's tables; keeps column names in one place. */
 public final class RowMappers {
@@ -22,5 +23,14 @@ public final class RowMappers {
         rs.getLong("account_number"),
         rs.getLong("customer_id"),
         rs.getBigDecimal("balance"),
+        rs.getTimestamp("created_at").toInstant());
+
+    /** Maps the current row of an account_transaction ResultSet to a new Transaction. */
+    public static final RowMapper<Transaction> TRANSACTION = rs -> new Transaction(
+        rs.getLong("transaction_id"),
+        rs.getLong("account_id"),
+        Transaction.TransactionType.valueOf(rs.getString("type")),
+        rs.getBigDecimal("amount"),
+        rs.getLong("transaction_reference"),
         rs.getTimestamp("created_at").toInstant());
 }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,8 @@ import com.banking.model.Account;
 import com.banking.model.CurrentAccount;
 import com.banking.model.Customer;
 import com.banking.model.SavingsAccount;
+import com.banking.model.Transaction;
+import com.banking.model.Transaction.TransactionType;
 import com.banking.support.JdbcMockTest;
 
 class RowMappersTest extends JdbcMockTest {
@@ -68,5 +71,18 @@ class RowMappersTest extends JdbcMockTest {
         Mockito.when(rs.getTimestamp("created_at")).thenReturn(null);
 
         assertThrows(NullPointerException.class, () -> RowMappers.ACCOUNT.mapRow(rs));
+    }
+
+    @Test
+    void transaction_mapsAllColumns() throws SQLException {
+        Mockito.when(rs.getLong("transaction_id")).thenReturn(9L);
+        Mockito.when(rs.getLong("account_id")).thenReturn(3L);
+        Mockito.when(rs.getString("type")).thenReturn("TRANSFER_IN");
+        Mockito.when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("12.50"));
+        Mockito.when(rs.getLong("transaction_reference")).thenReturn(777L);
+        Mockito.when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(CREATED));
+
+        assertEquals(new Transaction(9L, 3L, TransactionType.TRANSFER_IN, new BigDecimal("12.50"), 777L, CREATED),
+            RowMappers.TRANSACTION.mapRow(rs));
     }
 }
