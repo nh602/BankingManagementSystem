@@ -1,0 +1,82 @@
+package com.banking.repository;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+import java.util.List;
+import java.util.ArrayList;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.banking.database.ConnectionProvider;
+import com.banking.database.Jdbc;
+import com.banking.database.RowMappers;
+import com.banking.exception.DuplicateCustomerException;
+import com.banking.model.Customer;
+
+/** JDBC access to the customer table. */
+public class CustomerRepository {
+    private static final Logger log = LoggerFactory.getLogger(CustomerRepository.class);
+
+    private final ConnectionProvider connections;
+
+    public CustomerRepository(ConnectionProvider connections) {
+        this.connections = connections;
+    }
+
+    public Customer create(String name, String email, String phone) {
+        final String sql = "INSERT INTO customer (name, email, phone) VALUES (?, ?, ?);";
+
+        try (Connection conn = connections.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, name);
+            ps.setString(2, email);
+            ps.setString(3, phone);
+
+            if (ps.executeUpdate() < 1) {
+                return null;
+            }
+
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    long id = keys.getLong(1);
+                    log.info("Created customer {}", id);
+                    return findById(id);
+                }
+            }
+        } catch (SQLException e) {
+            if (Jdbc.isDuplicateKey(e)) {
+                log.warn("Create customer rejected: duplicate email");
+                throw new DuplicateCustomerException(
+                    "A customer with email '%s' already exists.".formatted(email), e);
+            }
+            throw Jdbc.translate(e, "Create customer failed");
+        }
+
+        return null;
+    }
+
+    public void delete(long customerId) {
+    }
+
+    public Customer update(long customerId, String name, String email, String phone) {
+        return null;
+    }
+
+    public List<Customer> findAll() {
+        final String sql = "SELECT * FROM customer";
+
+        return Jdbc.queryList(connections, sql, RowMappers.CUSTOMER, "findAll Customers lookup failed.");
+    }
+
+    public Customer findById(long customerId) {
+        final String sql = "SELECT * FROM customer WHERE customer_id = ?";
+
+        return Jdbc.queryOne(connections, sql, ps -> ps.setLong(1, customerId), RowMappers.CUSTOMER,
+            "Customer lookup failed");
+    }
+}
