@@ -1,7 +1,9 @@
 package com.banking.cli;
 
 import java.math.BigDecimal;
+import java.util.List;
 
+import com.banking.dto.AccountDTO;
 import com.banking.dto.CreateAccountRequest;
 import com.banking.dto.UpdateAccountBalanceRequest;
 import com.banking.model.Account;
@@ -44,6 +46,17 @@ public final class AccountFlows {
             long accountNumber = ConsoleInput.getLongInput("Account number: ");
             bank.deleteAccount(accountNumber);
             System.out.println("Deleted account " + accountNumber + ".");
+        });
+    }
+
+    public void list() {
+        ErrorReporter.run(() -> {
+            List<AccountDTO> accounts = bank.listAccounts();
+            if (accounts.isEmpty()) {
+                System.out.println("No accounts found.");
+            } else {
+                accounts.forEach(System.out::println);
+            }
         });
     }
 }
