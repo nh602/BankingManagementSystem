@@ -3,7 +3,8 @@ package com.banking;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 
-import com.banking.model.*;
+import com.banking.dto.*;
+import com.banking.model.Account;
 import com.banking.operations.BankingOperations;
 import com.banking.utility.*;
 
@@ -170,7 +171,7 @@ public class Main {
         BigDecimal initialDeposit = InputUtility.getNonNegativeMoneyInput("Initial deposit: ");
 
         try {
-            Account created = bank.createAccount(customerId, type, initialDeposit);
+            AccountDTO created = bank.createAccount(new CreateAccountRequest(customerId, type, initialDeposit));
             if (created == null) {
                 System.out.println("Account was not created.");
             } else {
@@ -188,7 +189,7 @@ public class Main {
         String phone = InputUtility.getInput("Customer Phone: ");
 
         try {
-            Customer created = bank.createCustomer(name, email, phone);
+            CustomerDTO created = bank.createCustomer(new CreateCustomerRequest(name, email, phone));
             if(created == null) {
                 System.out.println("Customer was not created.");
             } else {

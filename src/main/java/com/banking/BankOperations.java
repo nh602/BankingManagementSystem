@@ -2,19 +2,22 @@ package com.banking;
 
 import java.math.BigDecimal;
 
+import com.banking.dto.AccountDTO;
+import com.banking.dto.CreateAccountRequest;
+import com.banking.dto.CreateCustomerRequest;
+import com.banking.dto.CustomerDTO;
+import com.banking.dto.UpdateCustomerRequest;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
-import com.banking.model.Account;
-import com.banking.model.Customer;
 
 /** Interface defining the bank's operations (create account, deposit, withdraw, transfer, ...). */
 public interface BankOperations {
-    public Account createAccount(long customerId, Account.AccountType accountType, BigDecimal initialDeposit);
+    public AccountDTO createAccount(CreateAccountRequest request);
     public void deleteAccount(long accountNumber)
         throws InvalidAccountException;
-    public Account updateAccount(long accountNumber, BigDecimal newBalance)
+    public AccountDTO updateAccount(long accountNumber, BigDecimal newBalance)
         throws InvalidAccountException;
-    public Account getAccountDetails(long accountNumber) 
+    public AccountDTO getAccountDetails(long accountNumber) 
         throws InvalidAccountException;
 
     public void deposit(long accountNumber, BigDecimal amount)
@@ -27,9 +30,9 @@ public interface BankOperations {
     public BigDecimal getBalance(long accountNumber)
         throws InvalidAccountException;
 
-    public Customer createCustomer(String name, String email, String phone);
+    public CustomerDTO createCustomer(CreateCustomerRequest request);
     public void deleteCustomer(long customerId);
-    public Customer updateCustomer(long customerId, String name, String email, String phone);
-    public Customer getCustomerDetails(long customerId);
+    public CustomerDTO updateCustomer(UpdateCustomerRequest request);
+    public CustomerDTO getCustomerDetails(long customerId);
 
 }   

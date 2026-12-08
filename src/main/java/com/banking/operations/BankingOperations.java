@@ -8,10 +8,14 @@ import org.slf4j.LoggerFactory;
 import com.banking.BankOperations;
 import com.banking.database.ConnectionProvider;
 import com.banking.database.DBConnection;
+import com.banking.dto.AccountDTO;
+import com.banking.dto.CreateAccountRequest;
+import com.banking.dto.CreateCustomerRequest;
+import com.banking.dto.CustomerDTO;
+import com.banking.dto.DtoMapper;
+import com.banking.dto.UpdateCustomerRequest;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
-import com.banking.model.Account;
-import com.banking.model.Customer;
 import com.banking.repository.AccountRepository;
 import com.banking.repository.CustomerRepository;
 import com.banking.repository.TransactionRepository;
@@ -41,14 +45,9 @@ public class BankingOperations implements BankOperations {
     }
 
     @Override
-    public Account createAccount(long customerId, Account.AccountType accountType, BigDecimal initialDeposit) {
-        if (accountType == null) {
-            throw new IllegalArgumentException("Account type is required.");
-        }
-        if (initialDeposit == null || initialDeposit.signum() < 0) {
-            throw new IllegalArgumentException("Initial deposit must be zero or more.");
-        }
-        return accounts.create(customerId, accountType, initialDeposit);
+    public AccountDTO createAccount(CreateAccountRequest request) {
+        return DtoMapper.toDTO(accounts.create(request.customerId(), request.accountType(),
+            request.initialDeposit()));
     }
 
     @Override
@@ -58,14 +57,14 @@ public class BankingOperations implements BankOperations {
     }
 
     @Override
-    public Account updateAccount(long accountNumber, BigDecimal newBalance) throws InvalidAccountException {
+    public AccountDTO updateAccount(long accountNumber, BigDecimal newBalance) throws InvalidAccountException {
         log.info("Setting balance of account {} to {}", accountNumber, newBalance);
-        return accounts.updateBalance(accountNumber, newBalance);
+        return DtoMapper.toDTO(accounts.updateBalance(accountNumber, newBalance));
     }
 
     @Override
-    public Account getAccountDetails(long accountNumber) throws InvalidAccountException {
-        return accounts.findByNumber(accountNumber);
+    public AccountDTO getAccountDetails(long accountNumber) throws InvalidAccountException {
+        return DtoMapper.toDTO(accounts.findByNumber(accountNumber));
     }
 
     @Override
@@ -94,24 +93,8 @@ public class BankingOperations implements BankOperations {
     }
 
     @Override
-    public Customer createCustomer(String name, String email, String phone) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Customer name is required.");
-        }
-        if (name.length() > 100) {
-            throw new IllegalArgumentException("Customer name must be 100 characters or fewer (got %d)."
-                .formatted(name.length()));
-        }
-        if (email != null && !email.isBlank()
-                && (email.length() > 100 || !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))) {
-            throw new IllegalArgumentException("'%s' is not a valid email address (max 100 characters)."
-                .formatted(email));
-        }
-        if (phone != null && phone.length() > 20) {
-            throw new IllegalArgumentException("Phone must be 20 characters or fewer (got %d)."
-                .formatted(phone.length()));
-        }
-        return customers.create(name, email, phone);
+    public CustomerDTO createCustomer(CreateCustomerRequest request) {
+        return DtoMapper.toDTO(customers.create(request.name(), request.email(), request.phone()));
     }
 
     @Override
@@ -120,12 +103,13 @@ public class BankingOperations implements BankOperations {
     }
 
     @Override
-    public Customer updateCustomer(long customerId, String name, String email, String phone) {
-        return customers.update(customerId, name, email, phone);
+    public CustomerDTO updateCustomer(UpdateCustomerRequest request) {
+        return DtoMapper.toDTO(customers.update(request.customerId(), request.name(), request.email(),
+            request.phone()));
     }
 
     @Override
-    public Customer getCustomerDetails(long customerId) {
-        return customers.findById(customerId);
+    public CustomerDTO getCustomerDetails(long customerId) {
+        return DtoMapper.toDTO(customers.findById(customerId));
     }
 }
