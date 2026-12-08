@@ -3,6 +3,7 @@ package com.banking.repository;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -118,6 +119,12 @@ public class AccountRepository {
         }
 
         throw new InvalidAccountException(ACCOUNT_NOT_FOUND.formatted(accountNumber));
+    }
+
+    public List<Account> findAll() {
+        final String sql = "SELECT * FROM account ORDER BY account_number";
+
+        return Jdbc.queryList(connections, sql, RowMappers.ACCOUNT, "findAll Accounts lookup failed.");
     }
 
     public BigDecimal getBalance(long accountNumber) throws InvalidAccountException {
