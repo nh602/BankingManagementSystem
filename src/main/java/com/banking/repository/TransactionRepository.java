@@ -13,7 +13,6 @@ import com.banking.database.Jdbc;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Transaction.TransactionType;
-import com.banking.utility.AccountNumberGenerator;
 
 /** Money movement: balance changes recorded in account_transaction, atomically. */
 public class TransactionRepository {
@@ -81,7 +80,7 @@ public class TransactionRepository {
                     accountNumber, ps -> {
                         ps.setString(1, type.name());
                         ps.setBigDecimal(2, amount);
-                        ps.setLong(3, AccountNumberGenerator.generate());
+                        ps.setLong(3, NumberGenerator.generate());
                         ps.setLong(4, accountNumber);
                     });
                 conn.commit();

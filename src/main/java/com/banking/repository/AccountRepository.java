@@ -16,7 +16,6 @@ import com.banking.exception.DataAccessException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Account;
-import com.banking.utility.AccountNumberGenerator;
 
 /** JDBC access to the account table. */
 public class AccountRepository {
@@ -35,7 +34,7 @@ public class AccountRepository {
     /** Generates a random account number, retrying in the unlikely event it is already taken. */
     public Account create(long customerId, Account.AccountType accountType, BigDecimal initialDeposit) {
         for (int attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-            long accountNumber = AccountNumberGenerator.generate();
+            long accountNumber = NumberGenerator.generate();
             if (insert(customerId, accountNumber, accountType, initialDeposit)) {
                 log.info("Created {} account {} for customer {}", accountType, accountNumber, customerId);
                 try {
