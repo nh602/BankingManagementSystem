@@ -39,7 +39,23 @@ class TransactionTest {
 
     @Test
     void transactionType_matchesDatabaseEnum() {
-        assertEquals(java.util.List.of("DEPOSIT", "WITHDRAW", "TRANSFER_OUT", "TRANSFER_IN"),
+        assertEquals(java.util.List.of("DEPOSIT", "WITHDRAW", "TRANSFER_OUT", "TRANSFER_IN",
+                "OPENING_DEPOSIT", "ADJUSTMENT_UP", "ADJUSTMENT_DOWN"),
             java.util.Arrays.stream(TransactionType.values()).map(Enum::name).toList());
+    }
+
+    @Test
+    void openingDeposit_preservesTransactionType() {
+        assertEquals(TransactionType.OPENING_DEPOSIT, tx(TransactionType.OPENING_DEPOSIT).transactionType());
+    }
+
+    @Test
+    void adjustmentUp_preservesTransactionType() {
+        assertEquals(TransactionType.ADJUSTMENT_UP, tx(TransactionType.ADJUSTMENT_UP).transactionType());
+    }
+
+    @Test
+    void adjustmentDown_preservesTransactionType() {
+        assertEquals(TransactionType.ADJUSTMENT_DOWN, tx(TransactionType.ADJUSTMENT_DOWN).transactionType());
     }
 }

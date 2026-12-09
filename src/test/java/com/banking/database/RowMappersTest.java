@@ -85,4 +85,28 @@ class RowMappersTest extends JdbcMockTest {
         assertEquals(new Transaction(9L, 3L, TransactionType.TRANSFER_IN, new BigDecimal("12.50"), 777L, CREATED),
             RowMappers.TRANSACTION.mapRow(rs));
     }
+
+    @Test
+    void transaction_openingDeposit_mapsToOpeningDeposit() throws SQLException {
+        Mockito.when(rs.getString("type")).thenReturn("OPENING_DEPOSIT");
+        Mockito.when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(CREATED));
+
+        assertEquals(TransactionType.OPENING_DEPOSIT, RowMappers.TRANSACTION.mapRow(rs).transactionType());
+    }
+
+    @Test
+    void transaction_adjustmentUp_mapsToAdjustmentUp() throws SQLException {
+        Mockito.when(rs.getString("type")).thenReturn("ADJUSTMENT_UP");
+        Mockito.when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(CREATED));
+
+        assertEquals(TransactionType.ADJUSTMENT_UP, RowMappers.TRANSACTION.mapRow(rs).transactionType());
+    }
+
+    @Test
+    void transaction_adjustmentDown_mapsToAdjustmentDown() throws SQLException {
+        Mockito.when(rs.getString("type")).thenReturn("ADJUSTMENT_DOWN");
+        Mockito.when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(CREATED));
+
+        assertEquals(TransactionType.ADJUSTMENT_DOWN, RowMappers.TRANSACTION.mapRow(rs).transactionType());
+    }
 }

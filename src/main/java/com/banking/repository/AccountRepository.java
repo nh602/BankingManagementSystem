@@ -17,6 +17,7 @@ import com.banking.exception.DataAccessException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Account;
+import com.banking.model.Transaction.TransactionType;
 
 /** JDBC access to the account table. */
 public class AccountRepository {
@@ -37,44 +38,53 @@ public class AccountRepository {
         accountType.requireMinimum(initialDeposit);
         for (int attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
             long accountNumber = NumberGenerator.generate();
-            if (insert(customerId, accountNumber, accountType, initialDeposit)) {
-                log.info("Created {} account {} for customer {}", accountType, accountNumber, customerId);
+            try (DbTransaction tx = DbTransaction.begin(connections)) {
+                if (!insert(tx.connection(), customerId, accountNumber, accountType, initialDeposit)) {
+                    continue;
+                }
+                Account account;
                 try {
-                    return findByNumber(accountNumber);
+                    account = lockByNumber(tx.connection(), accountNumber);
                 } catch (InvalidAccountException e) {
                     throw new DataAccessException(
                         "Account was created but could not be read back: " + e.getMessage(), e);
                 }
+                if (initialDeposit.signum() != 0) {
+                    TransactionRepository.insertEntry(tx.connection(), account.accountId(),
+                        TransactionType.OPENING_DEPOSIT,
+                        initialDeposit, NumberGenerator.generate());
+                }
+                tx.commit();
+                log.info("Created {} account {} for customer {}", accountType, accountNumber, customerId);
+                return account;
+            } catch (SQLException e) {
+                if (Jdbc.isDuplicateKey(e)) {
+                    log.debug("Account number {} already in use, retrying", accountNumber);
+                    continue;
+                }
+                if (Jdbc.isForeignKeyViolation(e)) {
+                    log.warn("Create account rejected: no customer with id {}", customerId);
+                    throw InvalidCustomerException.noSuchCustomer(customerId, e);
+                }
+                throw Jdbc.translate(e, "Create account failed");
             }
         }
         log.error("Could not generate a unique account number after {} attempts", MAX_NUMBER_ATTEMPTS);
         throw new DataAccessException("Could not generate a unique account number");
     }
 
-    /** @return true if inserted, false if the account number was already in use */
-    private boolean insert(long customerId, long accountNumber, Account.AccountType accountType,
-            BigDecimal initialDeposit) {
+    /** Inserts using the caller-owned connection; duplicate numbers propagate to the retry loop. */
+    private boolean insert(Connection conn, long customerId, long accountNumber, Account.AccountType accountType,
+            BigDecimal initialDeposit) throws SQLException {
         final String sql =
             "INSERT INTO account (account_number, customer_id, account_type, balance) VALUES (?, ?, ?, ?)";
 
-        try {
-            return Jdbc.executeUpdate(connections, sql, ps -> {
-                ps.setLong(1, accountNumber);
-                ps.setLong(2, customerId);
-                ps.setString(3, accountType.name());
-                ps.setBigDecimal(4, initialDeposit);
-            }) >= 1;
-        } catch (SQLException e) {
-            if (Jdbc.isDuplicateKey(e)) {
-                log.debug("Account number {} already in use, retrying", accountNumber);
-                return false;
-            }
-            if (Jdbc.isForeignKeyViolation(e)) {
-                log.warn("Create account rejected: no customer with id {}", customerId);
-                throw InvalidCustomerException.noSuchCustomer(customerId, e);
-            }
-            throw Jdbc.translate(e, "Create account failed");
-        }
+        return Jdbc.executeUpdate(conn, sql, ps -> {
+            ps.setLong(1, accountNumber);
+            ps.setLong(2, customerId);
+            ps.setString(3, accountType.name());
+            ps.setBigDecimal(4, initialDeposit);
+        }) >= 1;
     }
 
     public void delete(long accountNumber) throws InvalidAccountException {
@@ -102,8 +112,17 @@ public class AccountRepository {
 
     public Account updateBalance(long accountNumber, BigDecimal newBalance) throws InvalidAccountException {
         try (DbTransaction tx = DbTransaction.begin(connections)) {
-            Account account = lockByNumber(tx.connection(), accountNumber).overrideBalance(newBalance);
+            Account account = lockByNumber(tx.connection(), accountNumber);
+            BigDecimal oldBalance = account.balance();
+            account = account.overrideBalance(newBalance);
             saveBalance(tx.connection(), account);
+            BigDecimal delta = newBalance.subtract(oldBalance);
+            if (delta.signum() != 0) {
+                TransactionRepository.insertEntry(tx.connection(), account.accountId(),
+                    delta.signum() > 0 ? TransactionType.ADJUSTMENT_UP
+                        : TransactionType.ADJUSTMENT_DOWN,
+                    delta.abs(), NumberGenerator.generate());
+            }
             tx.commit();
             return account;
         } catch (SQLException e) {

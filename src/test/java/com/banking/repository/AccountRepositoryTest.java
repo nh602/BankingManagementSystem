@@ -50,6 +50,7 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertEquals("Balance must be at least 100 for a SAVINGS account.", e.getMessage());
         verify(conn, never()).prepareStatement(anyString());
+        org.mockito.Mockito.verifyNoInteractions(conn);
     }
 
     @Test
@@ -59,6 +60,7 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertEquals("Balance must be at least 100 for a SAVINGS account.", e.getMessage());
         verify(conn, never()).prepareStatement(anyString());
+        org.mockito.Mockito.verifyNoInteractions(conn);
     }
 
     @Test
@@ -73,7 +75,9 @@ class AccountRepositoryTest extends JdbcMockTest {
         assertEquals(new BigDecimal("100"), created.balance());
         verify(ps).setString(3, "SAVINGS");
         verify(ps).setBigDecimal(4, new BigDecimal("100"));
-        verify(ps).executeUpdate();
+        verify(ps, times(2)).executeUpdate();
+        verify(conn).commit();
+        verify(conn, never()).rollback();
     }
 
     @Test
@@ -89,6 +93,9 @@ class AccountRepositoryTest extends JdbcMockTest {
         verify(ps).setString(3, "CURRENT");
         verify(ps).setBigDecimal(4, BigDecimal.ZERO);
         verify(ps).executeUpdate();
+        verify(conn, never()).prepareStatement(contains("INSERT INTO account_transaction"));
+        verify(conn).commit();
+        verify(conn, never()).rollback();
     }
 
     @Test
@@ -101,13 +108,30 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertInstanceOf(SavingsAccount.class, created);
         ArgumentCaptor<Long> number = ArgumentCaptor.forClass(Long.class);
-        // setLong(1, ..) runs for the INSERT and again for the read-back; both use the same number.
-        verify(ps, times(2)).setLong(org.mockito.ArgumentMatchers.eq(1), number.capture());
+        // The account insert and read-back use the same number; the ledger uses the account id.
+        verify(ps, times(3)).setLong(org.mockito.ArgumentMatchers.eq(1), number.capture());
         assertEquals(number.getAllValues().get(0), number.getAllValues().get(1));
+        assertEquals(1L, number.getAllValues().get(2));
         assertEquals(10, String.valueOf(number.getAllValues().get(0)).length(), "account number should be 10 digits");
         verify(ps).setLong(2, 7L);
         verify(ps).setString(3, "SAVINGS");
         verify(ps).setBigDecimal(4, new BigDecimal("150.00"));
+        verify(conn).prepareStatement("SELECT * FROM account WHERE account_number = ? FOR UPDATE");
+        verify(conn).prepareStatement(
+            "INSERT INTO account_transaction (account_id, type, amount, transaction_reference) VALUES (?, ?, ?, ?)");
+        verify(ps).setString(2, "OPENING_DEPOSIT");
+        verify(ps).setBigDecimal(3, new BigDecimal("150.00"));
+        ArgumentCaptor<Long> reference = ArgumentCaptor.forClass(Long.class);
+        verify(ps).setLong(org.mockito.ArgumentMatchers.eq(4), reference.capture());
+        assertEquals(10, String.valueOf(reference.getValue()).length(), "reference should be 10 digits");
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(conn, ps);
+        order.verify(conn).setAutoCommit(false);
+        order.verify(ps).executeUpdate();
+        order.verify(ps).executeQuery();
+        order.verify(ps).executeUpdate();
+        order.verify(conn).commit();
+        verify(conn, never()).rollback();
+        verify(conn).close();
     }
 
     @Test
@@ -120,6 +144,14 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertEquals(1L, created.accountId());
         verify(ps, times(2)).executeUpdate();
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(conn, ps);
+        order.verify(ps).executeUpdate();
+        order.verify(conn).rollback();
+        order.verify(ps).executeUpdate();
+        order.verify(conn).commit();
+        verify(conn).rollback();
+        verify(conn).commit();
+        verify(conn, times(2)).close();
     }
 
     @Test
@@ -131,6 +163,8 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertEquals("Could not generate a unique account number", e.getMessage());
         verify(ps, times(5)).executeUpdate();
+        verify(conn, times(5)).rollback();
+        verify(conn, never()).commit();
     }
 
     @Test
@@ -142,6 +176,8 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertEquals("No customer exists with id 99.", e.getMessage());
         verify(ps, times(1)).executeUpdate();
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     @Test
@@ -152,6 +188,27 @@ class AccountRepositoryTest extends JdbcMockTest {
             () -> repo.create(7L, AccountType.SAVINGS, new BigDecimal("150.00")));
 
         assertEquals("Create account failed: db says no", e.getMessage());
+        verify(conn).rollback();
+        verify(conn, never()).commit();
+    }
+
+    @Test
+    void create_ledgerInsertFails_rollsBackAndTranslatesException() throws Exception {
+        SQLException boom = sqlError(1);
+        when(ps.executeUpdate()).thenReturn(1).thenThrow(boom);
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "150.00", CREATED);
+
+        DataAccessException e = assertThrows(DataAccessException.class,
+            () -> repo.create(7L, AccountType.SAVINGS, new BigDecimal("150.00")));
+
+        assertSame(boom, e.getCause());
+        assertEquals("Create account failed: db says no", e.getMessage());
+        verify(conn).prepareStatement(contains("INSERT INTO account_transaction"));
+        verify(ps, times(2)).executeUpdate();
+        verify(conn).rollback();
+        verify(conn, never()).commit();
+        verify(conn).close();
     }
 
     @Test
@@ -163,6 +220,9 @@ class AccountRepositoryTest extends JdbcMockTest {
             () -> repo.create(7L, AccountType.SAVINGS, new BigDecimal("150.00")));
 
         assertInstanceOf(InvalidAccountException.class, e.getCause());
+        verify(conn).rollback();
+        verify(conn, never()).commit();
+        verify(conn, never()).prepareStatement(contains("INSERT INTO account_transaction"));
     }
 
     // findByNumber
@@ -283,13 +343,74 @@ class AccountRepositoryTest extends JdbcMockTest {
         verify(conn).prepareStatement("UPDATE account SET balance = ? WHERE account_id = ?");
         verify(ps).setBigDecimal(1, new BigDecimal("500.00"));
         verify(ps).setLong(2, 1L);
+        verify(conn).prepareStatement(
+            "INSERT INTO account_transaction (account_id, type, amount, transaction_reference) VALUES (?, ?, ?, ?)");
+        verify(ps).setLong(1, 1L);
+        verify(ps).setString(2, "ADJUSTMENT_UP");
+        verify(ps).setBigDecimal(3, new BigDecimal("400.00"));
+        ArgumentCaptor<Long> reference = ArgumentCaptor.forClass(Long.class);
+        verify(ps).setLong(org.mockito.ArgumentMatchers.eq(4), reference.capture());
+        assertEquals(10, String.valueOf(reference.getValue()).length());
         assertEquals(new BigDecimal("500.00"), a.balance());
         assertEquals(1L, a.accountId());
         assertEquals(1_234_567_890L, a.accountNumber());
         verify(ps).executeQuery();
         verify(conn).commit();
         verify(conn, never()).rollback();
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(ps, conn);
+        order.verify(ps, times(2)).executeUpdate();
+        order.verify(conn).commit();
+    }
+
+    @Test
+    void updateBalance_decrease_insertsAdjustmentDownWithAbsoluteDifference() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "500.00", CREATED);
+
+        Account a = repo.updateBalance(1_234_567_890L, new BigDecimal("125.00"));
+
+        assertEquals(new BigDecimal("125.00"), a.balance());
+        verify(conn).prepareStatement(contains("INSERT INTO account_transaction"));
+        verify(ps).setLong(1, 1L);
+        verify(ps).setString(2, "ADJUSTMENT_DOWN");
+        verify(ps).setBigDecimal(3, new BigDecimal("375.00"));
+        verify(ps, times(2)).executeUpdate();
+        verify(conn).commit();
+        verify(conn, never()).rollback();
+    }
+
+    @Test
+    void updateBalance_sameBalanceWithDifferentScale_savesWithoutLedgerEntry() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "100.00", CREATED);
+
+        Account a = repo.updateBalance(1_234_567_890L, new BigDecimal("100"));
+
+        assertEquals(new BigDecimal("100"), a.balance());
+        verify(ps).setBigDecimal(1, new BigDecimal("100"));
+        verify(ps).executeUpdate();
         verify(conn, never()).prepareStatement(contains("INSERT INTO account_transaction"));
+        verify(conn).commit();
+        verify(conn, never()).rollback();
+    }
+
+    @Test
+    void updateBalance_ledgerInsertFails_rollsBackAndTranslatesException() throws Exception {
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "100.00", CREATED);
+        SQLException boom = sqlError(1);
+        when(ps.executeUpdate()).thenReturn(1).thenThrow(boom);
+
+        DataAccessException e = assertThrows(DataAccessException.class,
+            () -> repo.updateBalance(1_234_567_890L, new BigDecimal("500.00")));
+
+        assertSame(boom, e.getCause());
+        assertEquals("Update account failed: db says no", e.getMessage());
+        verify(conn).prepareStatement("UPDATE account SET balance = ? WHERE account_id = ?");
+        verify(conn).prepareStatement(contains("INSERT INTO account_transaction"));
+        verify(ps, times(2)).executeUpdate();
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     @Test
@@ -316,6 +437,7 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertEquals("Balance must be at least 100 for a SAVINGS account.", e.getMessage());
         verify(conn, never()).prepareStatement(startsWith("UPDATE"));
+        verify(conn, never()).prepareStatement(contains("INSERT INTO account_transaction"));
         verify(ps, never()).executeUpdate();
         verify(conn).rollback();
         verify(conn, never()).commit();

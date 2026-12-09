@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS account (
 CREATE TABLE IF NOT EXISTS account_transaction (
     transaction_id        BIGINT AUTO_INCREMENT PRIMARY KEY,
     account_id            BIGINT NOT NULL,
-    type                  ENUM('DEPOSIT','WITHDRAW','TRANSFER_OUT','TRANSFER_IN') NOT NULL,
+    type                  ENUM('DEPOSIT','WITHDRAW','TRANSFER_OUT','TRANSFER_IN','OPENING_DEPOSIT','ADJUSTMENT_UP','ADJUSTMENT_DOWN') NOT NULL,
     amount                DECIMAL(15,2) NOT NULL,
     transaction_reference BIGINT NOT NULL,
     created_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -41,4 +41,4 @@ CREATE TABLE IF NOT EXISTS account_transaction (
 
 -- Upgrading an existing database created before TRANSFER_OUT/TRANSFER_IN existed: run
 -- migrations/001_transaction_type_transfer_split.sql, or:
---   ALTER TABLE account_transaction MODIFY type ENUM('DEPOSIT','WITHDRAW','TRANSFER_OUT','TRANSFER_IN') NOT NULL;
+--   ALTER TABLE account_transaction MODIFY type ENUM('DEPOSIT','WITHDRAW','TRANSFER_OUT','TRANSFER_IN','OPENING_DEPOSIT','ADJUSTMENT_UP','ADJUSTMENT_DOWN') NOT NULL;

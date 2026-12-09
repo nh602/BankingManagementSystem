@@ -14,6 +14,9 @@ public record Transaction(long transactionId, long accountId, TransactionType tr
         DEPOSIT,
         WITHDRAW,
         TRANSFER_OUT,
-        TRANSFER_IN
+        TRANSFER_IN,
+        OPENING_DEPOSIT,
+        ADJUSTMENT_UP,
+        ADJUSTMENT_DOWN
     }
 }
