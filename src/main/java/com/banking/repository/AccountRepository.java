@@ -34,6 +34,7 @@ public class AccountRepository {
 
     /** Generates a random account number, retrying in the unlikely event it is already taken. */
     public Account create(long customerId, Account.AccountType accountType, BigDecimal initialDeposit) {
+        accountType.requireMinimum(initialDeposit);
         for (int attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
             long accountNumber = NumberGenerator.generate();
             if (insert(customerId, accountNumber, accountType, initialDeposit)) {
@@ -77,16 +78,17 @@ public class AccountRepository {
     }
 
     public void delete(long accountNumber) throws InvalidAccountException {
-        Account account = findByNumber(accountNumber);
-        if (account.balance().signum() > 0) {
-            throw new AccountNotEmptyException(
-                "Account %d still has a balance of %s; withdraw or transfer it first."
-                    .formatted(accountNumber, account.balance()));
-        }
+        try (DbTransaction tx = DbTransaction.begin(connections)) {
+            Account account = lockByNumber(tx.connection(), accountNumber);
+            if (account.balance().signum() > 0) {
+                throw new AccountNotEmptyException(
+                    "Account %d still has a balance of %s; withdraw or transfer it first."
+                        .formatted(accountNumber, account.balance()));
+            }
 
-        try {
-            Jdbc.executeUpdate(connections, "DELETE FROM account WHERE account_number = ?",
+            Jdbc.executeUpdate(tx.connection(), "DELETE FROM account WHERE account_number = ?",
                 ps -> ps.setLong(1, accountNumber));
+            tx.commit();
         } catch (SQLException e) {
             if (Jdbc.isReferencedRowViolation(e)) {
                 AccountNotEmptyException failure = new AccountNotEmptyException(

@@ -1,5 +1,6 @@
 package com.banking.repository;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,6 +44,54 @@ class AccountRepositoryTest extends JdbcMockTest {
     // create
 
     @Test
+    void create_savingsWithZero_throwsBeforeTouchingDatabase() throws Exception {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+            () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.ZERO));
+
+        assertEquals("Balance must be at least 100 for a SAVINGS account.", e.getMessage());
+        verify(conn, never()).prepareStatement(anyString());
+    }
+
+    @Test
+    void create_savingsBelowMinimum_throwsBeforeTouchingDatabase() throws Exception {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+            () -> repo.create(7L, AccountType.SAVINGS, new BigDecimal("99.99")));
+
+        assertEquals("Balance must be at least 100 for a SAVINGS account.", e.getMessage());
+        verify(conn, never()).prepareStatement(anyString());
+    }
+
+    @Test
+    void create_savingsAtMinimum_succeeds() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("SAVINGS", 1L, 1_234_567_890L, 7L, "100", CREATED);
+
+        Account created = repo.create(7L, AccountType.SAVINGS, new BigDecimal("100"));
+
+        assertInstanceOf(SavingsAccount.class, created);
+        assertEquals(new BigDecimal("100"), created.balance());
+        verify(ps).setString(3, "SAVINGS");
+        verify(ps).setBigDecimal(4, new BigDecimal("100"));
+        verify(ps).executeUpdate();
+    }
+
+    @Test
+    void create_currentWithZero_succeeds() throws Exception {
+        when(ps.executeUpdate()).thenReturn(1);
+        when(rs.next()).thenReturn(true);
+        stubAccountRow("CURRENT", 1L, 1_234_567_890L, 7L, "0", CREATED);
+
+        Account created = repo.create(7L, AccountType.CURRENT, BigDecimal.ZERO);
+
+        assertEquals(AccountType.CURRENT, created.accountType());
+        assertEquals(BigDecimal.ZERO, created.balance());
+        verify(ps).setString(3, "CURRENT");
+        verify(ps).setBigDecimal(4, BigDecimal.ZERO);
+        verify(ps).executeUpdate();
+    }
+
+    @Test
     void create_insertsRowWithGeneratedNumberAndReturnsStoredAccount() throws Exception {
         when(ps.executeUpdate()).thenReturn(1);
         when(rs.next()).thenReturn(true);
@@ -78,7 +127,7 @@ class AccountRepositoryTest extends JdbcMockTest {
         when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_DUPLICATE_KEY));
 
         DataAccessException e = assertThrows(DataAccessException.class,
-            () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
+            () -> repo.create(7L, AccountType.SAVINGS, new BigDecimal("150.00")));
 
         assertEquals("Could not generate a unique account number", e.getMessage());
         verify(ps, times(5)).executeUpdate();
@@ -89,7 +138,7 @@ class AccountRepositoryTest extends JdbcMockTest {
         when(ps.executeUpdate()).thenThrow(sqlError(MYSQL_FOREIGN_KEY_FAIL));
 
         InvalidCustomerException e = assertThrows(InvalidCustomerException.class,
-            () -> repo.create(99L, AccountType.SAVINGS, BigDecimal.TEN));
+            () -> repo.create(99L, AccountType.SAVINGS, new BigDecimal("150.00")));
 
         assertEquals("No customer exists with id 99.", e.getMessage());
         verify(ps, times(1)).executeUpdate();
@@ -100,7 +149,7 @@ class AccountRepositoryTest extends JdbcMockTest {
         when(ps.executeUpdate()).thenThrow(sqlError(1));
 
         DataAccessException e = assertThrows(DataAccessException.class,
-            () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
+            () -> repo.create(7L, AccountType.SAVINGS, new BigDecimal("150.00")));
 
         assertEquals("Create account failed: db says no", e.getMessage());
     }
@@ -111,7 +160,7 @@ class AccountRepositoryTest extends JdbcMockTest {
         when(rs.next()).thenReturn(false);
 
         DataAccessException e = assertThrows(DataAccessException.class,
-            () -> repo.create(7L, AccountType.SAVINGS, BigDecimal.TEN));
+            () -> repo.create(7L, AccountType.SAVINGS, new BigDecimal("150.00")));
 
         assertInstanceOf(InvalidAccountException.class, e.getCause());
     }
@@ -155,9 +204,13 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         repo.delete(1_234_567_890L);
 
+        verify(conn).prepareStatement(contains("FOR UPDATE"));
         verify(conn).prepareStatement("DELETE FROM account WHERE account_number = ?");
         verify(ps, times(2)).setLong(1, 1_234_567_890L);
-        verify(conn, times(2)).close();
+        verify(conn).setAutoCommit(false);
+        verify(conn).commit();
+        verify(conn, never()).rollback();
+        verify(conn).close();
     }
 
     @Test
@@ -168,6 +221,8 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertEquals("Failed to find account for number: 99", e.getMessage());
         verify(conn, never()).prepareStatement(startsWith("DELETE"));
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     @Test
@@ -182,6 +237,8 @@ class AccountRepositoryTest extends JdbcMockTest {
             e.getMessage());
         verify(conn, never()).prepareStatement(startsWith("DELETE"));
         verify(ps, never()).executeUpdate();
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     @Test
@@ -194,6 +251,8 @@ class AccountRepositoryTest extends JdbcMockTest {
             () -> repo.delete(1_234_567_890L));
 
         assertEquals("Account 1234567890 has transaction history and cannot be deleted.", e.getMessage());
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     @Test
@@ -207,6 +266,8 @@ class AccountRepositoryTest extends JdbcMockTest {
 
         assertSame(boom, e.getCause());
         assertEquals("Delete account failed: db says no", e.getMessage());
+        verify(conn).rollback();
+        verify(conn, never()).commit();
     }
 
     // updateBalance

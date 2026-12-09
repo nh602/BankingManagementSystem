@@ -41,6 +41,9 @@ public class TransactionRepository {
 
     public void transfer(long fromAccountNumber, long toAccountNumber, BigDecimal amount)
             throws InsufficientBalanceException, InvalidAccountException {
+        if (fromAccountNumber == toAccountNumber) {
+            throw new IllegalArgumentException("Cannot transfer to the same account.");
+        }
         try (DbTransaction transaction = DbTransaction.begin(connections)) {
             Connection conn = transaction.connection();
             Account first = AccountRepository.lockByNumber(conn, Math.min(fromAccountNumber, toAccountNumber));

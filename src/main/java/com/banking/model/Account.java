@@ -32,6 +32,13 @@ public sealed interface Account permits CurrentAccount, SavingsAccount {
         public BigDecimal minimumBalance() {
             return minimumBalance;
         }
+
+        public void requireMinimum(BigDecimal balance) {
+            if (balance == null || balance.compareTo(minimumBalance()) < 0) {
+                throw new IllegalArgumentException(String.format(
+                    "Balance must be at least %s for a %s account.", minimumBalance(), this));
+            }
+        }
     }
 
     long accountId();           // DB primary key (auto-increment)
@@ -78,10 +85,7 @@ public sealed interface Account permits CurrentAccount, SavingsAccount {
     }
 
     default Account overrideBalance(BigDecimal newBalance) {
-        if (newBalance == null || newBalance.compareTo(minimumBalance()) < 0) {
-            throw new IllegalArgumentException(String.format(
-                "Balance must be at least %s for a %s account.", minimumBalance(), accountType()));
-        }
+        accountType().requireMinimum(newBalance);
         return withBalance(newBalance);
     }
 }
