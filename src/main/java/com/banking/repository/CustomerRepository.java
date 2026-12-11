@@ -19,7 +19,13 @@ import com.banking.exception.DataAccessException;
 import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Customer;
 
-/** JDBC access to the customer table. */
+/**
+ * JDBC access to the {@code customer} table.
+ *
+ * <p>Database constraint errors are translated into domain exceptions here: a duplicate email
+ * becomes {@link DuplicateCustomerException}, a missing id becomes {@link InvalidCustomerException},
+ * and anything else becomes {@link DataAccessException}.
+ */
 public class CustomerRepository {
     private static final Logger log = LoggerFactory.getLogger(CustomerRepository.class);
 
@@ -29,6 +35,13 @@ public class CustomerRepository {
         this.connections = connections;
     }
 
+    /**
+     * Inserts a customer and reads it back using the database-generated id.
+     *
+     * @return the stored customer
+     * @throws DuplicateCustomerException if the email is already registered
+     * @throws DataAccessException if the insert fails or no id is returned
+     */
     public Customer create(String name, String email, String phone) {
         final String sql = "INSERT INTO customer (name, email, phone) VALUES (?, ?, ?);";
 
@@ -59,6 +72,9 @@ public class CustomerRepository {
         }
     }
 
+    /**
+     * @throws InvalidCustomerException if the customer does not exist, or still has accounts
+     */
     public void delete(long customerId) {
         final String sql = "DELETE FROM customer WHERE customer_id = ?";
 
@@ -75,6 +91,13 @@ public class CustomerRepository {
         }
     }
 
+    /**
+     * Replaces the customer's name, email and phone.
+     *
+     * @return the customer as stored after the update
+     * @throws InvalidCustomerException if the customer does not exist
+     * @throws DuplicateCustomerException if the email belongs to another customer
+     */
     public Customer update(long customerId, String name, String email, String phone) {
         final String sql = "UPDATE customer SET name = ?, email = ?, phone = ? WHERE customer_id = ?";
 
@@ -102,12 +125,16 @@ public class CustomerRepository {
             "A customer with email '%s' already exists.".formatted(email), cause);
     }
 
+    /** @return every customer; empty if there are none */
     public List<Customer> findAll() {
         final String sql = "SELECT * FROM customer";
 
         return Jdbc.queryList(connections, sql, RowMappers.CUSTOMER, "findAll Customers lookup failed.");
     }
 
+    /**
+     * @throws InvalidCustomerException if the customer does not exist
+     */
     public Customer findById(long customerId) {
         final String sql = "SELECT * FROM customer WHERE customer_id = ?";
 

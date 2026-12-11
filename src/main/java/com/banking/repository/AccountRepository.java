@@ -19,7 +19,14 @@ import com.banking.exception.InvalidCustomerException;
 import com.banking.model.Account;
 import com.banking.model.Transaction.TransactionType;
 
-/** JDBC access to the account table. */
+/**
+ * JDBC access to the {@code account} table.
+ *
+ * <p>Reads go through {@link Jdbc}; anything that changes a balance runs inside a
+ * {@link DbTransaction} on a row locked with {@code SELECT ... FOR UPDATE}, so two concurrent
+ * operations on the same account cannot overwrite each other. Package-private helpers
+ * ({@code lockByNumber}, {@code saveBalance}) let {@link TransactionRepository} join its own transaction.
+ */
 public class AccountRepository {
     private static final Logger log = LoggerFactory.getLogger(AccountRepository.class);
 
@@ -33,7 +40,16 @@ public class AccountRepository {
         this.connections = connections;
     }
 
-    /** Generates a random account number, retrying in the unlikely event it is already taken. */
+    /**
+     * Opens an account with a random account number, retrying (up to 5 times) in the unlikely
+     * event the number is already taken. The insert, and the {@code OPENING_DEPOSIT} ledger entry
+     * when the deposit is non-zero, commit together.
+     *
+     * @return the new account, read back from the database
+     * @throws IllegalArgumentException if the deposit is below the account type's minimum
+     * @throws InvalidCustomerException if the customer does not exist
+     * @throws DataAccessException if no unique number could be found or the database fails
+     */
     public Account create(long customerId, Account.AccountType accountType, BigDecimal initialDeposit) {
         accountType.requireMinimum(initialDeposit);
         for (int attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
@@ -87,6 +103,13 @@ public class AccountRepository {
         }) >= 1;
     }
 
+    /**
+     * Deletes an account, but only an empty one.
+     *
+     * @throws InvalidAccountException if no such account exists
+     * @throws AccountNotEmptyException if the balance is above zero, or the account has ledger
+     *         entries (the database refuses to orphan them)
+     */
     public void delete(long accountNumber) throws InvalidAccountException {
         try (DbTransaction tx = DbTransaction.begin(connections)) {
             Account account = lockByNumber(tx.connection(), accountNumber);
@@ -110,6 +133,14 @@ public class AccountRepository {
         }
     }
 
+    /**
+     * Overrides an account's balance and records the difference as an {@code ADJUSTMENT_UP} or
+     * {@code ADJUSTMENT_DOWN} ledger entry (none if the balance is unchanged), atomically.
+     *
+     * @return the account with the new balance
+     * @throws InvalidAccountException if no such account exists
+     * @throws IllegalArgumentException if the new balance is below the account type's minimum
+     */
     public Account updateBalance(long accountNumber, BigDecimal newBalance) throws InvalidAccountException {
         try (DbTransaction tx = DbTransaction.begin(connections)) {
             Account account = lockByNumber(tx.connection(), accountNumber);
@@ -130,6 +161,11 @@ public class AccountRepository {
         }
     }
 
+    /**
+     * Reads an account without locking it.
+     *
+     * @throws InvalidAccountException if no such account exists
+     */
     public Account findByNumber(long accountNumber) throws InvalidAccountException {
         final String sql = "SELECT * FROM account WHERE account_number = ?";
 
@@ -142,17 +178,28 @@ public class AccountRepository {
         throw new InvalidAccountException(ACCOUNT_NOT_FOUND.formatted(accountNumber));
     }
 
+    /** @return every account ordered by account number; empty if there are none */
     public List<Account> findAll() {
         final String sql = "SELECT * FROM account ORDER BY account_number";
 
         return Jdbc.queryList(connections, sql, RowMappers.ACCOUNT, "findAll Accounts lookup failed.");
     }
 
+    /**
+     * @return the account's current balance
+     * @throws InvalidAccountException if no such account exists
+     */
     public BigDecimal getBalance(long accountNumber) throws InvalidAccountException {
         return findByNumber(accountNumber).balance();
     }
 
-    /** Locks an account row without closing the caller-owned connection. */
+    /**
+     * Reads an account with {@code FOR UPDATE}, so other transactions block on that row until the
+     * caller's transaction ends. Must be called on a connection inside a {@link DbTransaction};
+     * the connection is left open.
+     *
+     * @throws InvalidAccountException if no such account exists
+     */
     static Account lockByNumber(Connection conn, long accountNumber)
             throws SQLException, InvalidAccountException {
         final String sql = "SELECT * FROM account WHERE account_number = ? FOR UPDATE";
@@ -163,7 +210,10 @@ public class AccountRepository {
         return account;
     }
 
-    /** Persists a balance without closing the caller-owned connection. */
+    /**
+     * Writes the account's balance to its row. Does not record a ledger entry; the caller must
+     * (see {@link TransactionRepository#insertEntry}). Leaves the connection open.
+     */
     static void saveBalance(Connection conn, Account account) throws SQLException {
         Jdbc.executeUpdate(conn, "UPDATE account SET balance = ? WHERE account_id = ?", ps -> {
             ps.setBigDecimal(1, account.balance());

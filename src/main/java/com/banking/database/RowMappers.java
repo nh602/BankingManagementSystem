@@ -4,7 +4,12 @@ import com.banking.model.Account;
 import com.banking.model.Customer;
 import com.banking.model.Transaction;
 
-/** Row mappers for the application's tables; keeps column names in one place. */
+/**
+ * Row mappers for the application's tables; the only place column names are read from a ResultSet.
+ *
+ * <p>Each mapper expects every column of its table to be present, which is why the repositories
+ * query with {@code SELECT *}. If a column is renamed in {@code schema.sql}, change it here.
+ */
 public final class RowMappers {
     private RowMappers() {
     }

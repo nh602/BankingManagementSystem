@@ -18,7 +18,14 @@ import com.banking.model.Account;
 import com.banking.model.Transaction;
 import com.banking.model.Transaction.TransactionType;
 
-/** Money movement: balance changes recorded in account_transaction, atomically. */
+/**
+ * Money movement. Every balance change is written together with a matching row in the
+ * {@code account_transaction} ledger inside one {@link DbTransaction}, so the two can never
+ * disagree: either both are saved or neither is.
+ *
+ * <p>Business rules (positive amounts, minimum balance) are applied by the {@link Account} object
+ * before anything is saved; this class only locks rows, persists the result and records the entry.
+ */
 public class TransactionRepository {
     private static final Logger log = LoggerFactory.getLogger(TransactionRepository.class);
 
@@ -28,17 +35,41 @@ public class TransactionRepository {
         this.connections = connections;
     }
 
+    /**
+     * Adds money to an account and records a {@code DEPOSIT} entry.
+     *
+     * @throws InvalidAccountException if no such account exists
+     * @throws IllegalArgumentException if the amount is not positive
+     */
     public void deposit(long accountNumber, BigDecimal amount) throws InvalidAccountException {
         changeBalance(accountNumber, amount, account -> account.deposit(amount),
             TransactionType.DEPOSIT, "Deposit failed");
     }
 
+    /**
+     * Removes money from an account and records a {@code WITHDRAW} entry.
+     *
+     * @throws InvalidAccountException if no such account exists
+     * @throws InsufficientBalanceException if the balance would fall below the account type's minimum
+     * @throws IllegalArgumentException if the amount is not positive
+     */
     public void withdraw(long accountNumber, BigDecimal amount)
             throws InsufficientBalanceException, InvalidAccountException {
         changeBalance(accountNumber, amount, account -> account.withdraw(amount),
             TransactionType.WITHDRAW, "Withdrawal failed");
     }
 
+    /**
+     * Moves money between two accounts in one transaction: both balances change and two ledger
+     * entries ({@code TRANSFER_OUT} and {@code TRANSFER_IN}) share one transaction reference.
+     *
+     * <p>Both rows are locked in ascending account-number order regardless of transfer direction,
+     * so two opposite transfers (A to B and B to A) cannot deadlock waiting for each other.
+     *
+     * @throws InvalidAccountException if either account does not exist
+     * @throws InsufficientBalanceException if the source cannot afford the amount
+     * @throws IllegalArgumentException if the amount is not positive or both accounts are the same
+     */
     public void transfer(long fromAccountNumber, long toAccountNumber, BigDecimal amount)
             throws InsufficientBalanceException, InvalidAccountException {
         if (fromAccountNumber == toAccountNumber) {
@@ -102,6 +133,12 @@ public class TransactionRepository {
         }
     }
 
+    /**
+     * Appends one row to the ledger on the caller's connection, so it commits or rolls back with
+     * the caller's transaction.
+     *
+     * @param reference a number identifying the operation; the two sides of a transfer share one
+     */
     static void insertEntry(Connection conn, long accountId, TransactionType type,
             BigDecimal amount, long reference) throws SQLException {
         Jdbc.executeUpdate(conn,

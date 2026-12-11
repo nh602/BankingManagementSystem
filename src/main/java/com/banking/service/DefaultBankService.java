@@ -24,7 +24,15 @@ import com.banking.repository.AccountRepository;
 import com.banking.repository.CustomerRepository;
 import com.banking.repository.TransactionRepository;
 
-/** {@link BankService} facade that delegates to the JDBC repositories. */
+/**
+ * Default {@link BankService}: a thin facade over the three repositories.
+ *
+ * <p>It holds no business rules of its own. Each method forwards to a repository
+ * ({@link CustomerRepository}, {@link AccountRepository} or {@link TransactionRepository}) and
+ * converts the returned model objects to DTOs with {@link DtoMapper}, so the UI never sees the
+ * model. Exceptions from the repositories propagate unchanged; see {@link BankService} for the
+ * contract of each operation.
+ */
 public class DefaultBankService implements BankService {
     private static final Logger log = LoggerFactory.getLogger(DefaultBankService.class);
 
@@ -32,11 +40,17 @@ public class DefaultBankService implements BankService {
     private final AccountRepository accounts;
     private final TransactionRepository transactions;
 
+    /**
+     * Production constructor: builds all three repositories over the same connection source.
+     *
+     * @param connections where each repository obtains its JDBC connections
+     */
     public DefaultBankService(ConnectionProvider connections) {
         this(new CustomerRepository(connections), new AccountRepository(connections),
             new TransactionRepository(connections));
     }
 
+    /** Constructor for tests that supply the repositories directly (for example, mocks). */
     public DefaultBankService(CustomerRepository customers, AccountRepository accounts,
             TransactionRepository transactions) {
         this.customers = customers;
