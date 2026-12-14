@@ -1,10 +1,17 @@
 package com.banking.cli;
 
+import java.util.NoSuchElementException;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.banking.exception.DataAccessException;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 
 public final class ErrorReporter {
+    private static final Logger logger = LoggerFactory.getLogger(ErrorReporter.class);
+
     private ErrorReporter() {}
 
     @FunctionalInterface
@@ -12,14 +19,23 @@ public final class ErrorReporter {
         void run() throws InvalidAccountException, InsufficientBalanceException;
     }
 
-    /** Runs the action and reports expected failures to the user. */
+    /** Runs the action, reporting friendly failures and logging unexpected details. */
     public static void run(BankAction action) {
         try {
             action.run();
+        } catch (NoSuchElementException e) {
+            throw e;
+        } catch (DataAccessException e) {
+            logger.error("Database action failed", e);
+            System.out.println("Error: The database is currently unavailable or the request could not be completed. "
+                + "Please try again later.");
         } catch (InvalidAccountException | InsufficientBalanceException | IllegalArgumentException
-                | IllegalStateException | DataAccessException e) {
+                | IllegalStateException e) {
             String message = describe(e);
             System.out.println("Error: " + (message == null ? e.getClass().getSimpleName() : message));
+        } catch (RuntimeException e) {
+            logger.error("Unexpected error while running banking action", e);
+            System.out.println("Error: An unexpected error occurred. Please try again.");
         }
     }
 
