@@ -1,5 +1,7 @@
 package com.banking.support;
 
+import com.banking.database.connection.ConnectionProvider;
+
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -17,7 +19,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.banking.database.ConnectionProvider;
 
 /**
  * Base class for tests that exercise JDBC code against mocked Connection / PreparedStatement /

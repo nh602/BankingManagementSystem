@@ -1,5 +1,13 @@
 package com.banking.cli;
 
+import com.banking.dto.request.CreateAccountRequest;
+import com.banking.dto.request.CreateCustomerRequest;
+import com.banking.dto.request.DepositRequest;
+import com.banking.dto.request.TransferRequest;
+import com.banking.dto.request.UpdateAccountBalanceRequest;
+import com.banking.dto.request.UpdateCustomerRequest;
+import com.banking.dto.request.WithdrawRequest;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
@@ -18,13 +26,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.banking.dto.CreateAccountRequest;
-import com.banking.dto.CreateCustomerRequest;
-import com.banking.dto.DepositRequest;
-import com.banking.dto.TransferRequest;
-import com.banking.dto.UpdateAccountBalanceRequest;
-import com.banking.dto.UpdateCustomerRequest;
-import com.banking.dto.WithdrawRequest;
 import com.banking.model.Account.AccountType;
 import com.banking.service.BankService;
 

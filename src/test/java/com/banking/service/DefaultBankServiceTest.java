@@ -1,5 +1,7 @@
 package com.banking.service;
 
+import com.banking.dto.response.AccountDTO;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
@@ -21,23 +23,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.banking.dto.AccountDTO;
-import com.banking.dto.CreateAccountRequest;
-import com.banking.dto.CreateCustomerRequest;
-import com.banking.dto.CustomerDTO;
-import com.banking.dto.DepositRequest;
-import com.banking.dto.WithdrawRequest;
-import com.banking.dto.TransferRequest;
-import com.banking.dto.UpdateAccountBalanceRequest;
-import com.banking.dto.TransactionDTO;
-import com.banking.dto.UpdateCustomerRequest;
+import com.banking.dto.request.CreateAccountRequest;
+import com.banking.dto.request.CreateCustomerRequest;
+import com.banking.dto.response.CustomerDTO;
+import com.banking.dto.request.DepositRequest;
+import com.banking.dto.request.WithdrawRequest;
+import com.banking.dto.request.TransferRequest;
+import com.banking.dto.request.UpdateAccountBalanceRequest;
+import com.banking.dto.response.TransactionDTO;
+import com.banking.dto.request.UpdateCustomerRequest;
 import com.banking.exception.AccountNotEmptyException;
 import com.banking.exception.DuplicateCustomerException;
 import com.banking.exception.InvalidCustomerException;
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account.AccountType;
-import com.banking.database.ConnectionProvider;
+import com.banking.database.connection.ConnectionProvider;
 import com.banking.model.Customer;
 import com.banking.model.SavingsAccount;
 import com.banking.model.Transaction;

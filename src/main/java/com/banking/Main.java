@@ -1,5 +1,7 @@
 package com.banking;
 
+import com.banking.database.connection.DBConnection;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.NoSuchElementException;
@@ -9,8 +11,7 @@ import org.slf4j.LoggerFactory;
 
 import com.banking.cli.MainMenu;
 import com.banking.cli.Menu;
-import com.banking.database.ConnectionProvider;
-import com.banking.database.DBConnection;
+import com.banking.database.connection.ConnectionProvider;
 import com.banking.service.DefaultBankService;
 import com.mysql.cj.jdbc.AbandonedConnectionCleanupThread;
 

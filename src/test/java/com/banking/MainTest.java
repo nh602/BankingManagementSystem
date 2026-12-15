@@ -1,5 +1,9 @@
 package com.banking;
 
+import com.banking.database.connection.ConnectionProvider;
+import com.banking.dto.request.CreateCustomerRequest;
+import com.banking.dto.response.CustomerDTO;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,9 +32,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.banking.cli.ConsoleInput;
 import com.banking.cli.MainMenu;
 import com.banking.cli.Menu;
-import com.banking.database.ConnectionProvider;
-import com.banking.dto.CreateCustomerRequest;
-import com.banking.dto.CustomerDTO;
 import com.banking.service.BankService;
 
 @ExtendWith(MockitoExtension.class)

@@ -58,7 +58,7 @@ class LoggingConfigurationTest {
             assertEquals("FILE", appender.getName());
             assertFalse(appenders.hasNext());
 
-            Logger logger = context.getLogger("com.banking.database.Jdbc");
+            Logger logger = context.getLogger("com.banking.database.jdbc.Jdbc");
             logger.debug("debug detail");
             logger.info("normal operation");
             logger.warn("database warning");

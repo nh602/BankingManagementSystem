@@ -1,5 +1,10 @@
 package com.banking.repository;
 
+import com.banking.database.connection.ConnectionProvider;
+import com.banking.database.connection.DbTransaction;
+import com.banking.database.jdbc.Jdbc;
+import com.banking.database.jdbc.RowMappers;
+
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -8,10 +13,6 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.banking.database.ConnectionProvider;
-import com.banking.database.DbTransaction;
-import com.banking.database.Jdbc;
-import com.banking.database.RowMappers;
 import com.banking.exception.AccountNotEmptyException;
 import com.banking.exception.DataAccessException;
 import com.banking.exception.InvalidAccountException;

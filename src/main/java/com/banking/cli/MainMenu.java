@@ -1,5 +1,9 @@
 package com.banking.cli;
 
+import com.banking.cli.flow.AccountFlows;
+import com.banking.cli.flow.CustomerFlows;
+import com.banking.cli.flow.FundsFlows;
+
 import java.util.List;
 
 import com.banking.service.BankService;

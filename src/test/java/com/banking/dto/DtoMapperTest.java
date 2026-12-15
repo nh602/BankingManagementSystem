@@ -1,5 +1,9 @@
 package com.banking.dto;
 
+import com.banking.dto.response.AccountDTO;
+import com.banking.dto.response.CustomerDTO;
+import com.banking.dto.response.TransactionDTO;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.lang.reflect.RecordComponent;

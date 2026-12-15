@@ -1,5 +1,9 @@
 package com.banking.repository;
 
+import com.banking.database.connection.ConnectionProvider;
+import com.banking.database.jdbc.Jdbc;
+import com.banking.database.jdbc.RowMappers;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -11,9 +15,6 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.banking.database.ConnectionProvider;
-import com.banking.database.Jdbc;
-import com.banking.database.RowMappers;
 import com.banking.exception.DuplicateCustomerException;
 import com.banking.exception.DataAccessException;
 import com.banking.exception.InvalidCustomerException;
