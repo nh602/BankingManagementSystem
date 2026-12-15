@@ -14,6 +14,11 @@ public final class ErrorReporter {
 
     private ErrorReporter() {}
 
+
+    /*
+     * A functional interface for a banking action that may throw specific exceptions.
+     * Allows files in flow/ to pass a lambda to ErrorReporter.run() to handle exceptions in a consistent way.
+     */
     @FunctionalInterface
     public interface BankAction {
         void run() throws InvalidAccountException, InsufficientBalanceException;
