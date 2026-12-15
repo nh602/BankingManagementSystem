@@ -84,6 +84,15 @@
         <configuration>
           <mainClass>com.banking.Main</mainClass>
         </configuration>
+        <executions>
+          <!-- Demo data seeder: mvn compile exec:java@seed (add exec.args reset flag to wipe first) -->
+          <execution>
+            <id>seed</id>
+            <configuration>
+              <mainClass>com.banking.DemoDataSeeder</mainClass>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
