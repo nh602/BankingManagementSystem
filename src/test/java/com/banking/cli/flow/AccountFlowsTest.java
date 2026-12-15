@@ -95,13 +95,15 @@ class AccountFlowsTest {
     }
 
     @Test
-    void create_threeDecimalDeposit_printsValidationErrorAndDoesNotCallBank() {
-        script("7\n1\n10.005\n");
+    void create_threeDecimalDeposit_isRepromptedImmediately() {
+        script("7\n2\n10.005\n10.00\n");
+        when(bank.createAccount(any())).thenReturn(
+            new AccountDTO(1L, 7L, AccountType.CURRENT, new BigDecimal("10.00"), Instant.EPOCH));
 
-        assertDoesNotThrow(flows::create);
+        flows.create();
 
-        assertTrue(out.toString().contains("Error: Amount can have at most 2 decimal places."));
-        verifyNoInteractions(bank);
+        assertTrue(out.toString().contains("Amount can have at most 2 decimal places."));
+        verify(bank).createAccount(new CreateAccountRequest(7L, AccountType.CURRENT, new BigDecimal("10.00")));
     }
 
     @Test
@@ -150,13 +152,14 @@ class AccountFlowsTest {
     }
 
     @Test
-    void update_threeDecimalBalance_printsValidationErrorAndDoesNotCallBank() {
-        script("1234567890\n10.005\n");
+    void update_threeDecimalBalance_isRepromptedImmediately() throws Exception {
+        script("1234567890\n10.005\n150.00\n");
+        when(bank.updateAccount(any())).thenReturn(account("150.00"));
 
-        assertDoesNotThrow(flows::update);
+        flows.update();
 
-        assertTrue(out.toString().contains("Error: Amount can have at most 2 decimal places."));
-        verifyNoInteractions(bank);
+        assertTrue(out.toString().contains("Amount can have at most 2 decimal places."));
+        verify(bank).updateAccount(new UpdateAccountBalanceRequest(1234567890L, new BigDecimal("150.00")));
     }
 
     @Test

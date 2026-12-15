@@ -5,6 +5,7 @@ import com.banking.cli.ErrorReporter;
 import com.banking.dto.request.CreateCustomerRequest;
 import com.banking.dto.request.UpdateCustomerRequest;
 import com.banking.dto.response.CustomerDTO;
+import com.banking.dto.validation.CustomerFieldRules;
 
 import com.banking.service.BankService;
 
@@ -19,9 +20,9 @@ public final class CustomerFlows {
 
     public void create() {
         ErrorReporter.run(() -> {
-            String name = ConsoleInput.getInput("Customer Name: ");
-            String email = ConsoleInput.getInput("Customer Email: ");
-            String phone = ConsoleInput.getInput("Customer Phone: ");
+            String name = ConsoleInput.getValidatedInput("Customer Name: ", CustomerFieldRules::validateName);
+            String email = ConsoleInput.getValidatedInput("Customer Email: ", CustomerFieldRules::validateEmail);
+            String phone = ConsoleInput.getValidatedInput("Customer Phone: ", CustomerFieldRules::validatePhone);
             CustomerDTO customer = bank.createCustomer(new CreateCustomerRequest(name, email, phone));
             System.out.println("Created: " + customer);
         });
@@ -37,9 +38,9 @@ public final class CustomerFlows {
     public void update() {
         ErrorReporter.run(() -> {
             long id = ConsoleInput.getLongInput("Customer ID: ");
-            String name = ConsoleInput.getInput("Customer Name: ");
-            String email = ConsoleInput.getInput("Customer Email: ");
-            String phone = ConsoleInput.getInput("Customer Phone: ");
+            String name = ConsoleInput.getValidatedInput("Customer Name: ", CustomerFieldRules::validateName);
+            String email = ConsoleInput.getValidatedInput("Customer Email: ", CustomerFieldRules::validateEmail);
+            String phone = ConsoleInput.getValidatedInput("Customer Phone: ", CustomerFieldRules::validatePhone);
             CustomerDTO customer = bank.updateCustomer(new UpdateCustomerRequest(id, name, email, phone));
             System.out.println("Updated: " + customer);
         });

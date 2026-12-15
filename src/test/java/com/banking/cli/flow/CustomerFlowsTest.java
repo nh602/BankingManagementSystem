@@ -71,13 +71,17 @@ class CustomerFlowsTest {
     }
 
     @Test
-    void create_invalidInput_printsErrorAndDoesNotCallBank() {
-        script("\n\n\n");
+    void create_invalidFieldsAreRepromptedOneAtATime() {
+        script("\nAda\nnot-an-email\nada@x.com\n123456789012345678901\n555\n");
+        CustomerDTO customer = new CustomerDTO(5L, "Ada", "ada@x.com", "555");
+        when(bank.createCustomer(any())).thenReturn(customer);
 
-        assertDoesNotThrow(flows::create);
+        flows.create();
 
-        assertTrue(out.toString().contains("Error: Customer name is required."));
-        verifyNoInteractions(bank);
+        assertTrue(out.toString().contains("Customer name is required."));
+        assertTrue(out.toString().contains("'not-an-email' is not a valid email address"));
+        assertTrue(out.toString().contains("Phone must be 20 characters or fewer"));
+        verify(bank).createCustomer(new CreateCustomerRequest("Ada", "ada@x.com", "555"));
     }
 
     @Test

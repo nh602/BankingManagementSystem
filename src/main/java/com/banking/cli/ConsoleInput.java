@@ -3,6 +3,9 @@ package com.banking.cli;
 import java.math.BigDecimal;
 
 import java.util.Scanner;
+import java.util.function.Consumer;
+
+import com.banking.dto.validation.AmountRules;
 
 public final class ConsoleInput {
     private ConsoleInput() {
@@ -28,6 +31,19 @@ public final class ConsoleInput {
                 return input;
             } else {
                 System.out.println("Input must be between " + minLength + " and " + maxLength + " characters long.");
+            }
+        }
+    }
+
+    /** Prompts until the validator accepts the input; its IllegalArgumentException message is shown on rejection. */
+    public static String getValidatedInput(String prompt, Consumer<String> validator) {
+        while (true) {
+            String input = getInput(prompt);
+            try {
+                validator.accept(input);
+                return input;
+            } catch (IllegalArgumentException e) {
+                System.out.println(e.getMessage());
             }
         }
     }
@@ -66,10 +82,11 @@ public final class ConsoleInput {
     public static BigDecimal getNonNegativeMoneyInput(String prompt) {
         while (true) {
             BigDecimal amount = getMoneyInput(prompt);
-            if (amount.signum() >= 0) {
+            if (amount.signum() < 0) {
+                System.out.println("Amount cannot be negative.");
+            } else if (isValidMoneyFormat(amount)) {
                 return amount;
             }
-            System.out.println("Amount cannot be negative.");
         }
     }
 
@@ -77,10 +94,21 @@ public final class ConsoleInput {
     public static BigDecimal getPositiveMoneyInput(String prompt) {
         while (true) {
             BigDecimal amount = getMoneyInput(prompt);
-            if (amount.signum() > 0) {
+            if (amount.signum() <= 0) {
+                System.out.println("Amount must be greater than zero.");
+            } else if (isValidMoneyFormat(amount)) {
                 return amount;
             }
-            System.out.println("Amount must be greater than zero.");
+        }
+    }
+
+    private static boolean isValidMoneyFormat(BigDecimal amount) {
+        try {
+            AmountRules.requireMoneyFormat(amount);
+            return true;
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
+            return false;
         }
     }
 
