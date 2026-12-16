@@ -9,6 +9,7 @@ import java.util.NoSuchElementException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.banking.cli.ConsoleOutput;
 import com.banking.cli.MainMenu;
 import com.banking.cli.Menu;
 import com.banking.database.connection.ConnectionProvider;
@@ -49,7 +50,7 @@ public class Main {
             return true;
         } catch (SQLException | RuntimeException | LinkageError e) {
             log.error("Database startup check failed", e);
-            System.out.println("Unable to connect to the database. Make sure MySQL is running "
+            ConsoleOutput.println("Unable to connect to the database. Make sure MySQL is running "
                     + "and db.properties is correct. See logs/banking.log for details.");
             return false;
         }
@@ -63,11 +64,11 @@ public class Main {
                     return;
                 }
             } catch (NoSuchElementException e) {
-                System.out.println("Input closed. Goodbye.");
+                ConsoleOutput.println("Input closed. Goodbye.");
                 return;
             } catch (RuntimeException | LinkageError e) {
                 log.error("Unexpected menu error", e);
-                System.out.println("An unexpected error occurred. Please try again; "
+                ConsoleOutput.println("An unexpected error occurred. Please try again; "
                         + "details were written to the log.");
             }
         }

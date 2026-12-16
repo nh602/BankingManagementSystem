@@ -1,6 +1,7 @@
 package com.banking.cli.flow;
 
 import com.banking.cli.ConsoleInput;
+import com.banking.cli.ConsoleOutput;
 import com.banking.cli.ErrorReporter;
 import com.banking.dto.request.CreateCustomerRequest;
 import com.banking.dto.request.UpdateCustomerRequest;
@@ -24,14 +25,14 @@ public final class CustomerFlows {
             String email = ConsoleInput.getValidatedInput("Customer Email: ", CustomerFieldRules::validateEmail);
             String phone = ConsoleInput.getValidatedInput("Customer Phone: ", CustomerFieldRules::validatePhone);
             CustomerDTO customer = bank.createCustomer(new CreateCustomerRequest(name, email, phone));
-            System.out.println("Created: " + customer);
+            ConsoleOutput.println(ConsoleOutput.customer("Customer created", customer));
         });
     }
 
     public void read() {
         ErrorReporter.run(() -> {
             long id = ConsoleInput.getLongInput("Customer ID: ");
-            System.out.println(bank.getCustomerDetails(id));
+            ConsoleOutput.println(ConsoleOutput.customer("Customer details", bank.getCustomerDetails(id)));
         });
     }
 
@@ -42,7 +43,7 @@ public final class CustomerFlows {
             String email = ConsoleInput.getValidatedInput("Customer Email: ", CustomerFieldRules::validateEmail);
             String phone = ConsoleInput.getValidatedInput("Customer Phone: ", CustomerFieldRules::validatePhone);
             CustomerDTO customer = bank.updateCustomer(new UpdateCustomerRequest(id, name, email, phone));
-            System.out.println("Updated: " + customer);
+            ConsoleOutput.println(ConsoleOutput.customer("Customer updated", customer));
         });
     }
 
@@ -50,7 +51,7 @@ public final class CustomerFlows {
         ErrorReporter.run(() -> {
             long id = ConsoleInput.getLongInput("Customer ID: ");
             bank.deleteCustomer(id);
-            System.out.println("Deleted customer " + id + ".");
+            ConsoleOutput.println("Deleted customer " + id + ".");
         });
     }
 
@@ -58,9 +59,9 @@ public final class CustomerFlows {
         ErrorReporter.run(() -> {
             List<CustomerDTO> customers = bank.listCustomers();
             if (customers.isEmpty()) {
-                System.out.println("No customers found.");
+                ConsoleOutput.println("No customers found.");
             } else {
-                customers.forEach(System.out::println);
+                ConsoleOutput.printAll(customers.stream().map(c -> ConsoleOutput.customer("Customer", c)).toList());
             }
         });
     }

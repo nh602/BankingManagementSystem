@@ -30,7 +30,7 @@ public final class ConsoleInput {
             if (input.length() >= minLength && input.length() <= maxLength) {
                 return input;
             } else {
-                System.out.println("Input must be between " + minLength + " and " + maxLength + " characters long.");
+                ConsoleOutput.println("Input must be between " + minLength + " and " + maxLength + " characters long.");
             }
         }
     }
@@ -43,7 +43,7 @@ public final class ConsoleInput {
                 validator.accept(input);
                 return input;
             } catch (IllegalArgumentException e) {
-                System.out.println(e.getMessage());
+                ConsoleOutput.println(e.getMessage());
             }
         }
     }
@@ -53,7 +53,7 @@ public final class ConsoleInput {
             try {
                 return Integer.parseInt(getInput(prompt));
             } catch (NumberFormatException e) {
-                System.out.println("Invalid input. Please enter a valid integer.");
+                ConsoleOutput.println("Invalid input. Please enter a valid integer.");
             }
         }
     }
@@ -63,7 +63,7 @@ public final class ConsoleInput {
             try {
                 return Long.parseLong(getInput(prompt).trim());
             } catch (NumberFormatException e) {
-                System.out.println("Invalid input. Please enter a valid whole number.");
+                ConsoleOutput.println("Invalid input. Please enter a valid whole number.");
             }
         }
     }
@@ -73,7 +73,7 @@ public final class ConsoleInput {
             try {
                 return new BigDecimal(getInput(prompt).trim());
             } catch (NumberFormatException e) {
-                System.out.println("Invalid input. Please enter a valid number.");
+                ConsoleOutput.println("Invalid input. Please enter a valid number.");
             }
         }
     }
@@ -83,7 +83,7 @@ public final class ConsoleInput {
         while (true) {
             BigDecimal amount = getMoneyInput(prompt);
             if (amount.signum() < 0) {
-                System.out.println("Amount cannot be negative.");
+                ConsoleOutput.println("Amount cannot be negative.");
             } else if (isValidMoneyFormat(amount)) {
                 return amount;
             }
@@ -95,7 +95,7 @@ public final class ConsoleInput {
         while (true) {
             BigDecimal amount = getMoneyInput(prompt);
             if (amount.signum() <= 0) {
-                System.out.println("Amount must be greater than zero.");
+                ConsoleOutput.println("Amount must be greater than zero.");
             } else if (isValidMoneyFormat(amount)) {
                 return amount;
             }
@@ -107,7 +107,7 @@ public final class ConsoleInput {
             AmountRules.requireMoneyFormat(amount);
             return true;
         } catch (IllegalArgumentException e) {
-            System.out.println(e.getMessage());
+            ConsoleOutput.println(e.getMessage());
             return false;
         }
     }
@@ -123,7 +123,7 @@ public final class ConsoleInput {
             if (choice >= 1 && choice <= values.length) {
                 return values[choice - 1];
             }
-            System.out.println("Error: expected 1-" + values.length);
+            ConsoleOutput.println("Error: expected 1-" + values.length);
         }
     }
 }

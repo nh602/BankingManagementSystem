@@ -66,8 +66,12 @@ class CustomerFlowsTest {
         flows.create();
 
         verify(bank).createCustomer(new CreateCustomerRequest("Ada", "ada@x.com", "555"));
-        assertEquals("Customer Name: Customer Email: Customer Phone: Created: " + customer
-            + System.lineSeparator(), out.toString());
+        assertEquals("Customer Name: Customer Email: Customer Phone: " + String.join(System.lineSeparator(),
+            "    Customer created",
+            "      Customer ID: 5",
+            "      Name:        Ada",
+            "      Email:       ada@x.com",
+            "      Phone:       555") + System.lineSeparator(), out.toString());
     }
 
     @Test
@@ -117,7 +121,12 @@ class CustomerFlowsTest {
 
         flows.read();
 
-        assertEquals("Customer ID: " + customer + System.lineSeparator(), out.toString());
+        assertEquals("Customer ID: " + String.join(System.lineSeparator(),
+            "    Customer details",
+            "      Customer ID: 5",
+            "      Name:        Ada",
+            "      Email:       ada@x.com",
+            "      Phone:       555") + System.lineSeparator(), out.toString());
     }
 
     @Test
@@ -139,8 +148,12 @@ class CustomerFlowsTest {
         flows.update();
 
         verify(bank).updateCustomer(new UpdateCustomerRequest(5L, "Ada L", "ada@x.com", "555"));
-        assertEquals("Customer ID: Customer Name: Customer Email: Customer Phone: Updated: " + customer
-            + System.lineSeparator(), out.toString());
+        assertEquals("Customer ID: Customer Name: Customer Email: Customer Phone: " + String.join(System.lineSeparator(),
+            "    Customer updated",
+            "      Customer ID: 5",
+            "      Name:        Ada L",
+            "      Email:       ada@x.com",
+            "      Phone:       555") + System.lineSeparator(), out.toString());
     }
 
     @Test
@@ -160,7 +173,7 @@ class CustomerFlowsTest {
         flows.delete();
 
         verify(bank).deleteCustomer(5L);
-        assertEquals("Customer ID: Deleted customer 5." + System.lineSeparator(), out.toString());
+        assertEquals("Customer ID:     Deleted customer 5." + System.lineSeparator(), out.toString());
     }
 
     @Test
@@ -171,7 +184,7 @@ class CustomerFlowsTest {
 
         assertDoesNotThrow(flows::delete);
 
-        assertEquals("Customer ID: Error: Customer 5 still has accounts; delete them first."
+        assertEquals("Customer ID:     Error: Customer 5 still has accounts; delete them first."
             + System.lineSeparator(), out.toString());
     }
 
@@ -184,7 +197,18 @@ class CustomerFlowsTest {
         flows.list();
 
         verify(bank).listCustomers();
-        assertEquals(ada + System.lineSeparator() + grace + System.lineSeparator(), out.toString());
+        assertEquals(String.join(System.lineSeparator(),
+            "    Customer",
+            "      Customer ID: 5",
+            "      Name:        Ada",
+            "      Email:       ada@x.com",
+            "      Phone:       555",
+            "",
+            "    Customer",
+            "      Customer ID: 6",
+            "      Name:        Grace",
+            "      Email:       grace@x.com",
+            "      Phone:       556") + System.lineSeparator(), out.toString());
     }
 
     @Test
@@ -194,6 +218,6 @@ class CustomerFlowsTest {
         flows.list();
 
         verify(bank).listCustomers();
-        assertEquals("No customers found." + System.lineSeparator(), out.toString());
+        assertEquals("    No customers found." + System.lineSeparator(), out.toString());
     }
 }

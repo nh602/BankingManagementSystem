@@ -1,6 +1,7 @@
 package com.banking.cli.flow;
 
 import com.banking.cli.ConsoleInput;
+import com.banking.cli.ConsoleOutput;
 import com.banking.cli.ErrorReporter;
 import com.banking.dto.request.CreateAccountRequest;
 import com.banking.dto.request.UpdateAccountBalanceRequest;
@@ -25,14 +26,15 @@ public final class AccountFlows {
             long customerId = ConsoleInput.getLongInput("Customer ID: ");
             Account.AccountType type = ConsoleInput.getEnumInput("Account type? ", Account.AccountType.class);
             BigDecimal deposit = ConsoleInput.getNonNegativeMoneyInput("Initial deposit: ");
-            System.out.println("Created: " + bank.createAccount(new CreateAccountRequest(customerId, type, deposit)));
+            AccountDTO account = bank.createAccount(new CreateAccountRequest(customerId, type, deposit));
+            ConsoleOutput.println(ConsoleOutput.account("Account created", account));
         });
     }
 
     public void read() {
         ErrorReporter.run(() -> {
             long accountNumber = ConsoleInput.getLongInput("Account number: ");
-            System.out.println(bank.getAccountDetails(accountNumber));
+            ConsoleOutput.println(ConsoleOutput.account("Account details", bank.getAccountDetails(accountNumber)));
         });
     }
 
@@ -40,7 +42,8 @@ public final class AccountFlows {
         ErrorReporter.run(() -> {
             long accountNumber = ConsoleInput.getLongInput("Account number: ");
             BigDecimal balance = ConsoleInput.getNonNegativeMoneyInput("New balance: ");
-            System.out.println("Updated: " + bank.updateAccount(new UpdateAccountBalanceRequest(accountNumber, balance)));
+            AccountDTO account = bank.updateAccount(new UpdateAccountBalanceRequest(accountNumber, balance));
+            ConsoleOutput.println(ConsoleOutput.account("Account updated", account));
         });
     }
 
@@ -48,7 +51,7 @@ public final class AccountFlows {
         ErrorReporter.run(() -> {
             long accountNumber = ConsoleInput.getLongInput("Account number: ");
             bank.deleteAccount(accountNumber);
-            System.out.println("Deleted account " + accountNumber + ".");
+            ConsoleOutput.println("Deleted account " + accountNumber + ".");
         });
     }
 
@@ -56,9 +59,9 @@ public final class AccountFlows {
         ErrorReporter.run(() -> {
             List<AccountDTO> accounts = bank.listAccounts();
             if (accounts.isEmpty()) {
-                System.out.println("No accounts found.");
+                ConsoleOutput.println("No accounts found.");
             } else {
-                accounts.forEach(System.out::println);
+                ConsoleOutput.printAll(accounts.stream().map(a -> ConsoleOutput.account("Account", a)).toList());
             }
         });
     }

@@ -70,7 +70,13 @@ class AccountFlowsTest {
         flows.create();
 
         verify(bank).createAccount(new CreateAccountRequest(7L, AccountType.SAVINGS, new BigDecimal("150.00")));
-        assertTrue(out.toString().contains("Created: " + account("150.00")));
+        assertTrue(out.toString().contains(String.join(System.lineSeparator(),
+            "    Account created",
+            "      Account number: 1234567890",
+            "      Customer ID:    7",
+            "      Type:           SAVINGS",
+            "      Balance:        150.00",
+            "      Opened:         1970-01-01T00:00:00Z")));
     }
 
     @Test
@@ -137,7 +143,13 @@ class AccountFlowsTest {
         flows.update();
 
         verify(bank).updateAccount(new UpdateAccountBalanceRequest(1234567890L, new BigDecimal("500.00")));
-        assertTrue(out.toString().contains("Updated: " + account("500.00")));
+        assertTrue(out.toString().contains(String.join(System.lineSeparator(),
+            "    Account updated",
+            "      Account number: 1234567890",
+            "      Customer ID:    7",
+            "      Type:           SAVINGS",
+            "      Balance:        500.00",
+            "      Opened:         1970-01-01T00:00:00Z")));
     }
 
     @Test
@@ -205,7 +217,20 @@ class AccountFlowsTest {
         flows.list();
 
         verify(bank).listAccounts();
-        assertEquals(a + System.lineSeparator() + b + System.lineSeparator(), out.toString());
+        assertEquals(String.join(System.lineSeparator(),
+            "    Account",
+            "      Account number: 1",
+            "      Customer ID:    7",
+            "      Type:           CURRENT",
+            "      Balance:        20",
+            "      Opened:         1970-01-01T00:00:00Z",
+            "",
+            "    Account",
+            "      Account number: 2",
+            "      Customer ID:    8",
+            "      Type:           SAVINGS",
+            "      Balance:        30",
+            "      Opened:         1970-01-01T00:00:00Z") + System.lineSeparator(), out.toString());
     }
 
     @Test
@@ -215,6 +240,6 @@ class AccountFlowsTest {
         flows.list();
 
         verify(bank).listAccounts();
-        assertEquals("No accounts found." + System.lineSeparator(), out.toString());
+        assertEquals("    No accounts found." + System.lineSeparator(), out.toString());
     }
 }

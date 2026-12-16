@@ -156,8 +156,11 @@ class FundsFlowsTest {
 
         String text = out.toString();
         assertTrue(text.contains("Account number: "));
-        assertTrue(text.contains("2026-01-02T00:00:00Z WITHDRAW 5.00 ref 22"));
-        assertTrue(text.contains("2026-01-01T00:00:00Z DEPOSIT 10.00 ref 11"));
+        assertTrue(text.contains("      Type:      WITHDRAW"));
+        assertTrue(text.contains("      Amount:    5.00"));
+        assertTrue(text.contains("      Reference: 22"));
+        assertTrue(text.contains("      Date:      2026-01-02T00:00:00Z"));
+        assertTrue(text.contains("      Type:      DEPOSIT"));
         assertTrue(text.indexOf("WITHDRAW") < text.indexOf("DEPOSIT"));
     }
 
@@ -190,8 +193,8 @@ class FundsFlowsTest {
         flows.listAllTransactions();
 
         String text = out.toString();
-        assertTrue(text.contains("2026-01-02T00:00:00Z WITHDRAW 5.00 ref 22"));
-        assertTrue(text.contains("2026-01-01T00:00:00Z DEPOSIT 10.00 ref 11"));
+        assertTrue(text.contains("      Reference: 22"));
+        assertTrue(text.contains("      Reference: 11"));
         assertTrue(!text.contains("Account number"));
     }
 

@@ -35,13 +35,16 @@ public final class Menu {
         while (true) {
             int choice = ConsoleInput.getIntInput("? ");
             if (choice == backChoice) {
+                System.out.println(); // blank line so the next screen is visually distinct
                 return false; // caller should leave this menu
             }
             if (choice >= 1 && choice <= entries.size()) {
+                System.out.println(); // blank line between the choice and the action's prompts
                 entries.get(choice - 1).action().run(); // run the chosen action
+                System.out.println(); // blank line between this interaction and the next menu
                 return true; // stay in the menu (caller loops)
             }
-            System.out.println("Error: expected 1-" + backChoice);
+            ConsoleOutput.println("Error: expected 1-" + backChoice);
         }
     }
 }

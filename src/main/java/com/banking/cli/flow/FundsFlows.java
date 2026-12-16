@@ -1,6 +1,7 @@
 package com.banking.cli.flow;
 
 import com.banking.cli.ConsoleInput;
+import com.banking.cli.ConsoleOutput;
 import com.banking.cli.ErrorReporter;
 import com.banking.dto.request.DepositRequest;
 import com.banking.dto.request.TransferRequest;
@@ -25,7 +26,7 @@ public final class FundsFlows {
             long number = ConsoleInput.getLongInput("Account number: ");
             BigDecimal amount = ConsoleInput.getPositiveMoneyInput("Amount: ");
             bank.deposit(new DepositRequest(number, amount));
-            System.out.println("Deposited " + amount + " into account " + number + ".");
+            ConsoleOutput.println("Deposited " + amount + " into account " + number + ".");
         });
     }
 
@@ -34,7 +35,7 @@ public final class FundsFlows {
             long number = ConsoleInput.getLongInput("Account number: ");
             BigDecimal amount = ConsoleInput.getPositiveMoneyInput("Amount: ");
             bank.withdraw(new WithdrawRequest(number, amount));
-            System.out.println("Withdrew " + amount + " from account " + number + ".");
+            ConsoleOutput.println("Withdrew " + amount + " from account " + number + ".");
         });
     }
 
@@ -51,13 +52,10 @@ public final class FundsFlows {
 
     private static void printTransactions(List<TransactionDTO> entries) {
         if (entries.isEmpty()) {
-            System.out.println("No transactions found.");
+            ConsoleOutput.println("No transactions found.");
             return;
         }
-        for (TransactionDTO t : entries) {
-            System.out.println(t.createdAt() + " " + t.transactionType() + " " + t.amount()
-                + " ref " + t.transactionReference());
-        }
+        ConsoleOutput.printAll(entries.stream().map(t -> ConsoleOutput.transaction("Transaction", t)).toList());
     }
 
     public void transfer() {
@@ -66,7 +64,7 @@ public final class FundsFlows {
             long to = ConsoleInput.getLongInput("To account number: ");
             BigDecimal amount = ConsoleInput.getPositiveMoneyInput("Amount: ");
             bank.transfer(new TransferRequest(from, to, amount));
-            System.out.println("Transferred " + amount + " from account " + from + " to account " + to + ".");
+            ConsoleOutput.println("Transferred " + amount + " from account " + from + " to account " + to + ".");
         });
     }
 }

@@ -60,6 +60,17 @@ class MenuTest {
     }
 
     @Test
+    void runOnce_printsBlankLineBeforeAndAfterTheChosenAction() {
+        Menu menu = new Menu(List.of(new Menu.Entry("First", () -> System.out.println("ran"))), "Go back");
+        script("1\n");
+
+        assertTrue(menu.runOnce());
+
+        String nl = System.lineSeparator();
+        assertEquals("1. First" + nl + "2. Go back" + nl + "? " + nl + "ran" + nl + nl, out.toString());
+    }
+
+    @Test
     void runOnce_printsNumberedLabelsThenBackLabel() {
         Menu menu = new Menu(List.of(new Menu.Entry("First", () -> {}),
                 new Menu.Entry("Second", () -> {})), "Go back");
@@ -74,7 +85,7 @@ class MenuTest {
         assertTrue(first >= 0);
         assertTrue(second > first);
         assertTrue(back > second);
-        assertTrue(output.endsWith("? "));
+        assertTrue(output.endsWith("? " + System.lineSeparator()));
     }
 
     @Test

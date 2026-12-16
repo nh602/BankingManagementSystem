@@ -32,15 +32,15 @@ public final class ErrorReporter {
             throw e;
         } catch (DataAccessException e) {
             logger.error("Database action failed", e);
-            System.out.println("Error: The database is currently unavailable or the request could not be completed. "
+            ConsoleOutput.println("Error: The database is currently unavailable or the request could not be completed. "
                 + "Please try again later.");
         } catch (InvalidAccountException | InsufficientBalanceException | IllegalArgumentException
                 | IllegalStateException e) {
             String message = describe(e);
-            System.out.println("Error: " + (message == null ? e.getClass().getSimpleName() : message));
+            ConsoleOutput.println("Error: " + (message == null ? e.getClass().getSimpleName() : message));
         } catch (RuntimeException e) {
             logger.error("Unexpected error while running banking action", e);
-            System.out.println("Error: An unexpected error occurred. Please try again.");
+            ConsoleOutput.println("Error: An unexpected error occurred. Please try again.");
         }
     }
 

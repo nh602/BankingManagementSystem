@@ -88,7 +88,7 @@ class ErrorReporterTest {
                 }
                 throw (RuntimeException) failure;
             }));
-            assertEquals("Error: " + failure.getMessage() + System.lineSeparator(), out.toString());
+            assertEquals("    Error: " + failure.getMessage() + System.lineSeparator(), out.toString());
         }
         assertTrue(logs.list.isEmpty());
     }
@@ -101,7 +101,7 @@ class ErrorReporterTest {
 
         assertDoesNotThrow(() -> ErrorReporter.run(() -> { throw failure; }));
 
-        assertEquals("Error: The database is currently unavailable or the request could not be completed. "
+        assertEquals("    Error: The database is currently unavailable or the request could not be completed. "
             + "Please try again later." + System.lineSeparator(), out.toString());
         assertLogged(failure);
     }
@@ -120,7 +120,7 @@ class ErrorReporterTest {
             logs.list.clear();
             assertDoesNotThrow(() -> ErrorReporter.run(() -> { throw failure; }));
 
-            assertEquals("Error: An unexpected error occurred. Please try again."
+            assertEquals("    Error: An unexpected error occurred. Please try again."
                 + System.lineSeparator(), out.toString());
             assertLogged(failure);
         }
@@ -148,7 +148,7 @@ class ErrorReporterTest {
     void run_nullMessage_usesClassName() {
         ErrorReporter.run(() -> { throw new IllegalStateException(); });
 
-        assertEquals("Error: IllegalStateException" + System.lineSeparator(), out.toString());
+        assertEquals("    Error: IllegalStateException" + System.lineSeparator(), out.toString());
     }
 
     @Test
