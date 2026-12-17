@@ -6,12 +6,11 @@ code gives the audience something concrete to look for when you open the files.
 ## Before you present (not part of the 3 minutes)
 
 
+- [ ] Zoom in on vscode so text is easy to read
 - [ ] Make sure docker is open / Mysql is running
 - [ ] Reset and seed: `mvn compile exec:java@seed -Dexec.args="--reset"`
 - [ ] **Copy two account numbers from the seeder output.** Ideally one SAVINGS and one CURRENT.
   Note a balance for each (you can check with READ Account).
-- [ ] Pick a savings account with a balance a little above 100, so the minimum-balance error is
-  easy to trigger.
 - [ ] Terminal ready with `mvn compile exec:java` already typed; font large.
 - [ ] These tabs open in the editor, in order: `FundsFlows.java`, `TransactionRepository.java`,
   `Account.java`, `docs/diagrams/package-layers.md`.
@@ -30,10 +29,6 @@ code gives the audience something concrete to look for when you open the files.
 | 1:05 | **WITHDRAW** from the savings account, an amount that would drop it below 100 | `Error: Withdrawal would result in balance below minimum required balance of 100` | "Business rules are enforced, and the user gets a friendly message instead of a stack trace." |
 | 1:20 | At an amount prompt, type `abc` or `-5` | Re-prompts immediately | "Input is validated field by field as it's typed." |
 | 1:30 | Exit the app | | "Now let me show how that's built." |
-
-**Fallback if the DB or app fails live:** skip straight to Part 2. You can say "the app is
-backed by MySQL, which isn't cooperating, so I'll walk through the code." The code walkthrough
-stands on its own.
 
 ---
 
