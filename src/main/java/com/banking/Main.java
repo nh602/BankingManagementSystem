@@ -13,7 +13,7 @@ import com.banking.cli.ConsoleOutput;
 import com.banking.cli.MainMenu;
 import com.banking.cli.Menu;
 import com.banking.database.connection.ConnectionProvider;
-import com.banking.service.DefaultBankService;
+import com.banking.service.BankServiceImpl;
 import com.mysql.cj.jdbc.AbandonedConnectionCleanupThread;
 
 public class Main {
@@ -28,7 +28,7 @@ public class Main {
             if (checkDatabase(DBConnection::getConnection)) {
                 // Build the service (talks to the DB through the connection supplier),
                 // wrap it in the main menu, and run the menu loop until the user quits.
-                run(MainMenu.create(new DefaultBankService(DBConnection::getConnection)));
+                run(MainMenu.create(new BankServiceImpl(DBConnection::getConnection)));
             } else {
                 // Database check failed; skip the menu and exit with an error code.
                 exitCode = 1;

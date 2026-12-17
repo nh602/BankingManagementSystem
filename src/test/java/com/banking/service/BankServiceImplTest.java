@@ -47,9 +47,9 @@ import com.banking.repository.AccountRepository;
 import com.banking.repository.CustomerRepository;
 import com.banking.repository.TransactionRepository;
 
-/** Tests DefaultBankService' DTO handling against mocked repositories. */
+/** Tests BankServiceImpl's DTO handling against mocked repositories. */
 @ExtendWith(MockitoExtension.class)
-class DefaultBankServiceTest {
+class BankServiceImplTest {
 
     private static final Instant CREATED = Instant.parse("2026-01-01T00:00:00Z");
 
@@ -57,11 +57,11 @@ class DefaultBankServiceTest {
     @Mock AccountRepository accounts;
     @Mock TransactionRepository transactions;
 
-    DefaultBankService ops;
+    BankServiceImpl ops;
 
     @BeforeEach
     void setUp() {
-        ops = new DefaultBankService(customers, accounts, transactions);
+        ops = new BankServiceImpl(customers, accounts, transactions);
     }
 
     private static SavingsAccount savings() {
@@ -347,7 +347,7 @@ class DefaultBankServiceTest {
 
     @Test
     void constructor_withoutDependencies_isUnavailable() {
-        assertThrows(NoSuchMethodException.class, () -> DefaultBankService.class.getConstructor());
+        assertThrows(NoSuchMethodException.class, () -> BankServiceImpl.class.getConstructor());
     }
 
     @Test
@@ -355,7 +355,7 @@ class DefaultBankServiceTest {
         ConnectionProvider provider = () -> { throw new java.sql.SQLException("unused"); };
 
         // Construction must not open a connection.
-        new DefaultBankService(provider);
+        new BankServiceImpl(provider);
     }
 
     // Transaction history

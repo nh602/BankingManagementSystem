@@ -116,11 +116,11 @@ classDiagram
             +getCustomerDetails(long) CustomerDTO
             +listCustomers() List~CustomerDTO~
         }
-        class DefaultBankService {
+        class BankServiceImpl {
             -CustomerRepository customers
             -AccountRepository accounts
             -TransactionRepository transactions
-            +DefaultBankService(ConnectionProvider)
+            +BankServiceImpl(ConnectionProvider)
         }
     }
 
@@ -382,9 +382,9 @@ classDiagram
 
     %% Entry points
     Main ..> MainMenu : builds menus
-    Main ..> DefaultBankService : creates
+    Main ..> BankServiceImpl : creates
     Main ..> DBConnection : getConnection
-    DemoDataSeeder ..> DefaultBankService : creates
+    DemoDataSeeder ..> BankServiceImpl : creates
     DemoDataSeeder ..> BankService : seeds via
 
     %% CLI composition
@@ -412,11 +412,11 @@ classDiagram
     ConsoleOutput ..> TransactionDTO
 
     %% Service
-    BankService <|.. DefaultBankService
-    DefaultBankService --> CustomerRepository
-    DefaultBankService --> AccountRepository
-    DefaultBankService --> TransactionRepository
-    DefaultBankService ..> DtoMapper
+    BankService <|.. BankServiceImpl
+    BankServiceImpl --> CustomerRepository
+    BankServiceImpl --> AccountRepository
+    BankServiceImpl --> TransactionRepository
+    BankServiceImpl ..> DtoMapper
     BankService ..> CreateCustomerRequest
     BankService ..> UpdateCustomerRequest
     BankService ..> CreateAccountRequest

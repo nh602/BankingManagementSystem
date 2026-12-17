@@ -349,7 +349,7 @@ The review items above reflect the priorities that drove the project's architect
 - **DTOs at the boundary.** Request records validate on construction. Response DTOs hide the models from callers.
 - **Exceptions instead of `null`.** Lookups throw `InvalidAccountException` or `InvalidCustomerException`. Database failures are wrapped in `DataAccessException`.
 - **Ledger accuracy.** The transfer ledger entry was split into `TRANSFER_OUT` and `TRANSFER_IN`, with a migration (`001_transaction_type_transfer_split.sql`).
-- **Renamed and re-homed for clarity.** `BankingOperations` became `service.BankService` / `DefaultBankService`, `AccountNumberGenerator` became `repository.NumberGenerator`, and `InputUtility` became `cli.ConsoleInput`.
+- **Renamed and re-homed for clarity.** `BankingOperations` became `service.BankService` / `BankServiceImpl`, `AccountNumberGenerator` became `repository.NumberGenerator`, and `InputUtility` became `cli.ConsoleInput`.
 - **CLI cleanup.** The one big `Main` REPL was replaced by a data-driven `Menu` and `MainMenu`, with `CustomerFlows`, `AccountFlows`, and `FundsFlows`. Error display went into `ErrorReporter`.
 - **Logging and tests.** Logback goes to a rolling file with a quiet console, and a Mockito suite now covers the repositories, JDBC helpers, CLI, and DTOs.
 
@@ -415,7 +415,7 @@ The class header says what the class is for and how its overloads differ, and ea
 > Add Javadoc to the most important parts of this project so a new reader can find where things happen and what each piece promises. This is a **comments-only change**.
 >
 > **Scope** (in priority order)
-> 1. `service/BankService` and `DefaultBankService`: the public contract of every operation.
+> 1. `service/BankService` and `BankServiceImpl`: the public contract of every operation.
 > 2. `database/`: `Jdbc`, `DbTransaction`, `DBConnection`, `RowMappers`, `RowMapper`, `Binder`, `ConnectionProvider`.
 > 3. `repository/`: `AccountRepository`, `TransactionRepository`, `CustomerRepository`.
 > 4. `exception/`: any exception that has no comment.

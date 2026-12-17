@@ -8,7 +8,7 @@ sequenceDiagram
     actor User
     participant F as FundsFlows
     participant E as ErrorReporter
-    participant S as DefaultBankService
+    participant S as BankServiceImpl
     participant T as TransactionRepository
     participant A as AccountRepository
     participant D as DbTransaction

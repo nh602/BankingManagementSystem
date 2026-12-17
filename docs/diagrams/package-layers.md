@@ -7,7 +7,7 @@ statements. `Main` wires everything together at startup.
 flowchart TB
     Main(["Main<br/><i>startup / wiring</i>"])
     cli["cli<br/><i>menus, console input, flow/</i>"]
-    service["service<br/><i>BankService, DefaultBankService</i>"]
+    service["service<br/><i>BankService, BankServiceImpl</i>"]
     repository["repository<br/><i>Customer / Account / Transaction repos</i>"]
     database["database<br/><i>connection/, jdbc/</i>"]
 

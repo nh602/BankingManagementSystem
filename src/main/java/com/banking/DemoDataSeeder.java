@@ -23,7 +23,7 @@ import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account.AccountType;
 import com.banking.service.BankService;
-import com.banking.service.DefaultBankService;
+import com.banking.service.BankServiceImpl;
 import com.mysql.cj.jdbc.AbandonedConnectionCleanupThread;
 
 /**
@@ -67,7 +67,7 @@ public final class DemoDataSeeder {
             if (reset) {
                 reset();
             }
-            seed(new DefaultBankService(DBConnection::getConnection));
+            seed(new BankServiceImpl(DBConnection::getConnection));
         } catch (SQLException | RuntimeException e) {
             System.out.println("Seeding failed: " + e.getMessage());
             e.printStackTrace();

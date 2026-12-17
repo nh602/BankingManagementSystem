@@ -34,8 +34,8 @@ import com.banking.repository.TransactionRepository;
  * model. Exceptions from the repositories propagate unchanged; see {@link BankService} for the
  * contract of each operation.
  */
-public class DefaultBankService implements BankService {
-    private static final Logger log = LoggerFactory.getLogger(DefaultBankService.class);
+public class BankServiceImpl implements BankService {
+    private static final Logger log = LoggerFactory.getLogger(BankServiceImpl.class);
 
     private final CustomerRepository customers;
     private final AccountRepository accounts;
@@ -46,13 +46,13 @@ public class DefaultBankService implements BankService {
      *
      * @param connections where each repository obtains its JDBC connections
      */
-    public DefaultBankService(ConnectionProvider connections) {
+    public BankServiceImpl(ConnectionProvider connections) {
         this(new CustomerRepository(connections), new AccountRepository(connections),
             new TransactionRepository(connections));
     }
 
     /** Constructor for tests that supply the repositories directly (for example, mocks). */
-    public DefaultBankService(CustomerRepository customers, AccountRepository accounts,
+    public BankServiceImpl(CustomerRepository customers, AccountRepository accounts,
             TransactionRepository transactions) {
         this.customers = customers;
         this.accounts = accounts;

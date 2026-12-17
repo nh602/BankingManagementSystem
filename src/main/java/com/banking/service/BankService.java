@@ -33,7 +33,7 @@ import com.banking.exception.InvalidCustomerException;
  *       unexpectedly; it is not a user mistake.</li>
  * </ul>
  *
- * <p>The production implementation is {@link DefaultBankService}.
+ * <p>The production implementation is {@link BankServiceImpl}.
  */
 public interface BankService {
 

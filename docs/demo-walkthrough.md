@@ -36,21 +36,19 @@ code gives the audience something concrete to look for when you open the files.
 
 Move from the outside in, following the transfer you just ran.
 
-### 1. `docs/diagrams/package-layers.md` (1:30 - 1:45)
-**Show:** the layer diagram `Main -> cli -> service -> repository -> database`.
 
-**Say:** "The code is layered. The CLI only talks to a service interface. The service talks to
-repositories. Repositories are the only place SQL lives. Each layer only depends on the one
-below it."
+### 1. `cli/flow/FundsFlows.java`, `transfer()`
+**Show:** the `transfer()` method (about 10 lines). Then scroll up briefly so `deposit()` and
+`withdraw()` are on screen with it, to show they all share the same shape. If time allows, flip to
+`ErrorReporter.run()` (about 15 lines) to show the one place the `try/catch` lives.
 
-### 2. `cli/flow/FundsFlows.java`, `transfer()` (1:45 - 2:00)
-**Show:** the `transfer()` method (about 10 lines).
+**Say:**
+- "Every call in this class is wrapped in `ErrorReporter.run`, which handles exceptions and
+  logging in one centralized place. The flows don't have a single `try/catch` of their own."
+- "That keeps each method short and readable. `transfer()` just reads input, builds a
+  `TransferRequest`, calls the service, and prints the result."
 
-**Say:** "This is what ran when I picked Transfer. It reads input, builds a `TransferRequest`,
-and calls the service. It's wrapped in `ErrorReporter.run`, which turns exceptions into the
-friendly messages you saw. The UI has no business logic in it."
-
-### 3. `repository/TransactionRepository.java`, `transfer()` (line 74) (2:00 - 2:30)
+### 2. `repository/TransactionRepository.java`, `transfer()` (line 74)
 **This is the core of the demo. Spend the most time here.**
 **Show:** `transfer()`, pointing at these things in order:
 
@@ -68,7 +66,7 @@ friendly messages you saw. The UI has no business logic in it."
 - "I always lock the lower account number first. That means two opposite transfers, A to B and
   B to A, can't deadlock each other."
 
-### 4. `model/Account.java` (line 19, line 74) (2:30 - 2:45)
+### 3. `model/Account.java` (line 19, line 74)
 **Show:** `sealed interface Account permits CurrentAccount, SavingsAccount`, then `withdraw()`.
 
 **Say:** "Accounts are immutable. `withdraw` returns a new account, or throws if the balance would
@@ -76,24 +74,6 @@ go below that type's minimum. That's the rule that blocked my withdrawal earlier
 interface with two record implementations, so the compiler knows every account type."
 
 ---
-
-## Wrap-up (2:45 - 3:00)
-
-**Say:** "To summarize: a layered Java app on JDBC with transactional money movement, validated
-input, and friendly errors. It has unit tests for every layer (`mvn test`), and the diagrams in
-`docs/` describe the design. Happy to take questions."
-
----
-
-## Cut list (if you're running long)
-
-Drop in this order:
-1. The invalid-input demo (`abc` / `-5`).
-2. The `Account.java` stop. Mention the minimum-balance rule verbally instead.
-3. The package diagram. Say the layering aloud while on `FundsFlows.java`.
-
-**Do not cut** the transfer demo or the `TransactionRepository.transfer()` walkthrough. They are
-the strongest parts of the project.
 
 ## If asked
 
