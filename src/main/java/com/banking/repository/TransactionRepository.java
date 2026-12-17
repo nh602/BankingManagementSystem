@@ -77,19 +77,33 @@ public class TransactionRepository {
             throw new IllegalArgumentException("Cannot transfer to the same account.");
         }
         try (DbTransaction transaction = DbTransaction.begin(connections)) {
+            // Acquire connection from DbTransaction Helper
             Connection conn = transaction.connection();
+
+            // Lock accounts in order of lowest account ID to prevent deadlock
             Account first = AccountRepository.lockByNumber(conn, Math.min(fromAccountNumber, toAccountNumber));
             Account second = AccountRepository.lockByNumber(conn, Math.max(fromAccountNumber, toAccountNumber));
+
+            // Decipher which account object is in first / second obj
             Account from = fromAccountNumber < toAccountNumber ? first : second;
             Account to = fromAccountNumber < toAccountNumber ? second : first;
+
+            // Create updated account objects (immutable - new objects returned)
             Account updatedFrom = from.withdraw(amount);
             Account updatedTo = to.deposit(amount);
+
+            // Save the new account balances in ledger (database)
             AccountRepository.saveBalance(conn, updatedFrom);
             AccountRepository.saveBalance(conn, updatedTo);
+
+            // Create the transaction
             long reference = NumberGenerator.generate();
             insertEntry(conn, from.accountId(), TransactionType.TRANSFER_OUT, amount, reference);
             insertEntry(conn, to.accountId(), TransactionType.TRANSFER_IN, amount, reference);
+            
+            // Commit the transaction, releasing row locks.
             transaction.commit();
+            
             log.info("Transfer of {} committed from account {} to account {}", amount,
                 fromAccountNumber, toAccountNumber);
         } catch (SQLException e) {

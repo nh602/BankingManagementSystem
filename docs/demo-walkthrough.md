@@ -43,10 +43,8 @@ Move from the outside in, following the transfer you just ran.
 `ErrorReporter.run()` (about 15 lines) to show the one place the `try/catch` lives.
 
 **Say:**
-- "Every call in this class is wrapped in `ErrorReporter.run`, which handles exceptions and
-  logging in one centralized place. The flows don't have a single `try/catch` of their own."
-- "That keeps each method short and readable. `transfer()` just reads input, builds a
-  `TransferRequest`, calls the service, and prints the result."
+- Every call in this class is wrapped in `ErrorReporter`, which handles exceptions and
+  error logging in one centralized place; and every input is validated by functions defined in the ConsoleInput helper. That keeps each method short, readable, and focused on business logic. 
 
 ### 2. `repository/TransactionRepository.java`, `transfer()` (line 74)
 **This is the core of the demo. Spend the most time here.**
