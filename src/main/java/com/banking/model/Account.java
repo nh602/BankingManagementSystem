@@ -72,15 +72,22 @@ public sealed interface Account permits CurrentAccount, SavingsAccount {
     }
 
     default Account withdraw(BigDecimal amount) throws InsufficientBalanceException {
+        // Check for positive withdrawal
         if (amount.signum() <= 0) {
             throw new IllegalArgumentException("Withdrawal amount must be positive.");
         }
+
+        // calculate new balance
         BigDecimal newBalance = balance().subtract(amount);
+        
+        // Check account minimum
         if (newBalance.compareTo(minimumBalance()) < 0) {
             throw new InsufficientBalanceException(minimumBalance().signum() == 0
                 ? "Insufficient funds for withdrawal."
                 : "Withdrawal would result in balance below minimum required balance of " + minimumBalance());
         }
+
+        // Return new account object via withBalance (implemented in subtypes SavingsAccount CurrentAccount)
         return withBalance(newBalance);
     }
 
